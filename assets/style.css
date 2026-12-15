@@ -390,3 +390,22 @@ body.game-open{overflow:hidden}
   .games{max-height:150px}
   .game-bar-text small{display:none}
 }
+
+/* prominent "play now" entry on the sign-in card */
+.game-cta{
+  display:flex;align-items:center;gap:11px;width:100%;margin-top:14px;padding:11px 14px;
+  border:1px solid rgba(79,140,255,.34);border-radius:14px;
+  background:linear-gradient(135deg,rgba(79,140,255,.16),rgba(123,92,255,.13));
+  color:var(--text);text-align:left;
+  transition:border-color .15s,background .15s,transform .12s var(--ease);
+}
+.game-cta:hover{border-color:rgba(79,140,255,.6);background:linear-gradient(135deg,rgba(79,140,255,.24),rgba(123,92,255,.2))}
+.game-cta:active{transform:scale(.995)}
+.game-cta-ico{
+  display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:10px;font-size:16px;
+  background:rgba(8,11,16,.55);border:1px solid rgba(79,140,255,.28);
+}
+.game-cta-text{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.game-cta-text strong{font-size:13.5px;font-weight:650;letter-spacing:-.01em}
+.game-cta-text small{font-size:11px;color:var(--muted)}
+.game-cta-go{flex:none;color:#8fb4ff;font-size:12px}
