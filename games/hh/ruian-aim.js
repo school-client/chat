@@ -29,14 +29,14 @@
   var buffer = null;
   var ctx = null;
   var gateOn = true;
-  var state = { found: false, far: false, distance: 0, pixels: 0, text: "无描边 · 照常点" };
+  var state = { found: false, far: false, distance: 0, pixels: 0, text: T("无描边 · 照常点", "No outline · click normally") };
 
   function reset() {
     state.found = false;
     state.far = false;
     state.distance = 0;
     state.pixels = 0;
-    state.text = gateOn ? "无描边 · 照常点" : "识别 关 · 照常点";
+    state.text = gateOn ? T("无描边 · 照常点", "No outline · click normally") : T("识别 关 · 照常点", "Detector off · click normally");
   }
 
   function prepare() {
@@ -119,7 +119,7 @@
       state.found = false;
       state.far = false;
       state.distance = 0;
-      state.text = "无描边 · 照常点";
+      state.text = T("无描边 · 照常点", "No outline · click normally");
       return;
     }
 
@@ -146,11 +146,11 @@
 
     if (state.found && distance > MAX_DISTANCE) {
       state.far = true;
-      state.text = "太远 " + distance.toFixed(1) + " 格 · 不点";
+      state.text = T("太远 ", "Too far ") + distance.toFixed(1) + T(" 格 · 不点", " blocks · no click");
       return;
     }
     state.far = false;
-    state.text = state.found ? "可点 · 约 " + distance.toFixed(1) + " 格" : "无描边 · 照常点";
+    state.text = state.found ? T("可点 · 约 ", "Clickable · ~") + distance.toFixed(1) + T(" 格", " blocks") : T("无描边 · 照常点", "No outline · click normally");
   }
 
   function locked() {

@@ -93,7 +93,7 @@
   var chip = null;
   function chipText() {
     // 角标只说明「连点器开着」，速率和识别的细节不往画面上摆
-    return "连点器";
+    return T("连点器", "Auto clicker");
   }
   function updateChip() {
     if (!chip || !enabled) return;

@@ -37,10 +37,10 @@
 
   function reason() {
     var t = now();
-    if (t - lastEscape < GRACE) return "按了 Esc（浏览器把锁收走，游戏因此暂停）";
-    if (t - lastHidden < GRACE) return "标签页被切走（隐藏）";
-    if (t - lastBlur < GRACE) return "页面失焦：别的窗口/悬浮窗/录屏抢了焦点";
-    if (t - lastErrorAt < GRACE && lastError) return "浏览器拒绝了指针锁：" + lastError;
+    if (t - lastEscape < GRACE) return T("按了 Esc（浏览器把锁收走，游戏因此暂停）", "Esc was pressed (the browser took the lock back, so the game paused)");
+    if (t - lastHidden < GRACE) return T("标签页被切走（隐藏）", "tab switched away (hidden)");
+    if (t - lastBlur < GRACE) return T("页面失焦：别的窗口/悬浮窗/录屏抢了焦点", "page lost focus: another window/overlay/recorder grabbed it");
+    if (t - lastErrorAt < GRACE && lastError) return T("浏览器拒绝了指针锁：", "browser refused pointer lock: ") + lastError;
     return "";
   }
 
@@ -105,7 +105,7 @@
     });
     document.addEventListener("pointerlockchange", onLockChange);
     document.addEventListener("pointerlockerror", function () {
-      lastError = "浏览器拒绝（pointerlockerror）";
+      lastError = T("浏览器拒绝（pointerlockerror）", "browser refused (pointerlockerror)");
       lastErrorAt = now();
     });
     document.addEventListener("mousedown", function (e) {

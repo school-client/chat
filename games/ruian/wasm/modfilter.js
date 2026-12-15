@@ -104,16 +104,16 @@ var ntxt = forceKeysInText(txt);
 if (ntxt !== txt) origSet(STORAGE_KEY, textToB64(ntxt));
 } catch (ex) {}
 }, 5000);
-console.log("[RuianModFilter] v3.2 运行时守护已安装：三个屏蔽开关将被锁定关闭（打开无效）");
+console.log(T("[RuianModFilter] v3.2 运行时守护已安装：三个屏蔽开关将被锁定关闭（打开无效）", "[RuianModFilter] v3.2 runtime guard installed: the three blocking switches stay off (enabling does nothing)"));
 } catch (ex) {
-console.warn("[RuianModFilter] 运行时守护安装失败: " + ex);
+console.warn(T("[RuianModFilter] 运行时守护安装失败: ", "[RuianModFilter] runtime guard install failed: ") + ex);
 }
 }
 // 启动前写入屏蔽（合并保留其他设置）
 async function applyModFilter() {
 try {
 if (typeof window.__ruianStorageReadOptions !== "function") {
-console.warn("[RuianModFilter] ruianstorage 未加载，跳过。");
+console.warn(T("[RuianModFilter] ruianstorage 未加载，跳过。", "[RuianModFilter] ruianstorage not loaded, skipping."));
 return false;
 }
 var text = await window.__ruianStorageReadOptions();
@@ -121,7 +121,7 @@ var map = {};
 if (text !== null && text.length > 0) {
 map = window.__ruianStorageParse(text);
 } else {
-console.warn("[RuianModFilter] 设置不存在，使用最小兜底（依赖 Boost 先写完整配置）。");
+console.warn(T("[RuianModFilter] 设置不存在，使用最小兜底（依赖 Boost 先写完整配置）。", "[RuianModFilter] no settings found, using the minimal fallback (relies on Boost writing the full preset first)."));
 map = window.__ruianStorageParse(minimalBase());
 }
 var fKeys = Object.keys(FORCE_KEYS);
@@ -135,11 +135,11 @@ if (rKeys[k] in map) delete map[rKeys[k]];
 var newText = window.__ruianStorageSerialize(map);
 var ok = await window.__ruianStorageWriteOptions(newText);
 if (ok) {
-console.log("[RuianModFilter] v3.2 applied: MotionBlur/BossBar/TotemCounter 已锁定关闭（打开无效）, Mod 菜单已开放");
+console.log(T("[RuianModFilter] v3.2 applied: MotionBlur/BossBar/TotemCounter 已锁定关闭（打开无效）, Mod 菜单已开放", "[RuianModFilter] v3.2 applied: MotionBlur/BossBar/TotemCounter locked off (enabling does nothing), Mod menu unlocked"));
 }
 return ok;
 } catch (ex) {
-console.error("[RuianModFilter] 应用失败（不影响游戏启动）: " + ex);
+console.error(T("[RuianModFilter] 应用失败（不影响游戏启动）: ", "[RuianModFilter] failed to apply (the game still starts): ") + ex);
 return false;
 }
 }
@@ -152,7 +152,7 @@ window.__ruianModFilter = {
 apply: function () { return applyModFilter(); },
 dump: function () {
 return window.__ruianStorageReadOptions().then(function (text) {
-if (text === null) return "（设置不存在）";
+if (text === null) return T("（设置不存在）", "(no settings)");
 var lines = text.split("\n");
 var out = [];
 for (var i = 0; i < lines.length; i++) {
@@ -162,8 +162,8 @@ lines[i].indexOf("modern_totemCounter") === 0) {
 out.push(lines[i]);
 }
 }
-return out.length ? out.join("\n") : "（未找到屏蔽项）";
-}).catch(function (e) { return "解码失败: " + e; });
+return out.length ? out.join("\n") : T("（未找到屏蔽项）", "(no blocked entries found)");
+}).catch(function (e) { return T("解码失败: ", "decode failed: ") + e; });
 }
 };
 // 立即安装运行时守护（modfilter 加载时生效，不依赖游戏启动时序）

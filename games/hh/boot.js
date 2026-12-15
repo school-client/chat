@@ -123,7 +123,7 @@ function fail(error         )       {
   screen.classList.add("failed");
   screen.hidden = false;
   progress(1);
-  show("游戏无法启动", text);
+  show(T("游戏无法启动", "Game failed to start"), text);
   // One line, so log readers that split on newlines still get the whole stack.
   const stack = error instanceof Error && error.stack !== undefined ? error.stack : text;
   console.error("[Ruian] Crashed: " + stack.replace(/\n\s*/g, " | "));
@@ -206,7 +206,7 @@ async function withDownloadProgress   (url        , total        , label        
   const absolute = new URL(url, pageUrl).href;
   if (await cachedByWorker(absolute)) {
     progress(null);
-    show("正在启动游戏", "来自本机缓存");
+    show(T("正在启动游戏", "Starting game"), T("来自本机缓存", "from local cache"));
     return work();
   }
   const original = window.fetch.bind(window);
@@ -221,7 +221,7 @@ async function withDownloadProgress   (url        , total        , label        
       show(label, total > 0 ? `${formatBytes(received)} / ${formatBytes(total)}` : formatBytes(received));
       if (total > 0 && received >= total) {
         progress(null);
-        show("正在编译游戏", "");
+        show(T("正在编译游戏", "Compiling game"), "");
       }
     });
   };
@@ -233,7 +233,7 @@ async function withDownloadProgress   (url        , total        , label        
 }
 
 async function startBuild(manifest               , target            )                {
-  show("加载中", "");
+  show(T("加载中", "Loading"), "");
   await loadScript(versioned(manifest, target.runtime));
   const runtime = page.TeaVM;
   if (runtime === undefined) {
@@ -262,7 +262,7 @@ async function startBuild(manifest               , target            )          
   if (page.incariBuild !== undefined) {
     page.incariBuild.program = { runtime: versioned(manifest, target.runtime), module: moduleUrl, jspi: jspi !== null };
   }
-  const teavm = await withDownloadProgress(moduleUrl, sizeOf(manifest, target.module), "正在下载游戏", () =>
+  const teavm = await withDownloadProgress(moduleUrl, sizeOf(manifest, target.module), T("正在下载游戏", "Downloading game"), () =>
     runtime.wasmGC.load(moduleUrl, {
       stackDeobfuscator: debug,
       installImports: (imports) => {
@@ -305,7 +305,7 @@ async function startBuild(manifest               , target            )          
       }
     });
   }
-  show("正在启动", "");
+  show(T("正在启动", "Starting"), "");
   // main() returns at the game's first suspension; the rest runs from the page's event loop.
   teavm.exports.main([]);
 }
@@ -340,7 +340,7 @@ async function boot()                {
     },
   };
 
-  show("正在检查浏览器");
+  show(T("正在检查浏览器", "Checking browser"));
   progress(null);
   const features = await detectFeatures();
   const manifest = await readManifest();
@@ -351,10 +351,10 @@ async function boot()                {
   }
   const target = manifest.fast;
   if (target === undefined) {
-    throw new Error("这份游戏里没有内置游戏内核，请重新下载完整版。");
+    throw new Error(T("这份游戏里没有内置游戏内核，请重新下载完整版。", "This build has no game core inside — download the full release again."));
   }
   if (!features.jspi) {
-    throw new Error("Ruian 需要较新的浏览器：Chrome 或 Edge 137、Firefox 153 及以上版本。");
+    throw new Error(T("Ruian 需要较新的浏览器：Chrome 或 Edge 137、Firefox 153 及以上版本。", "Ruian needs a recent browser: Chrome/Edge 137+ or Firefox 153+."));
   }
   page.incariBuild = {
     id: manifest.id,

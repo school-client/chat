@@ -18,7 +18,7 @@
 
   var PACK_DIR = "/incari/game/resourcepacks";
   var PACK_EXT = /\.(zip|mcpack|mcaddon|jar)$/i;
-  var HINT = "按 F9 关闭";
+  var HINT = T("按 F9 关闭", "Press F9 to close");
 
   var panel = null;
   var body = null;
@@ -77,7 +77,7 @@
   function applyDelete(path, done) {
     var p = connect();
     if (!p) {
-      done("存储通道不可用");
+      done(T("存储通道不可用", "Storage channel unavailable"));
       return;
     }
     pendingApply = done;
@@ -85,7 +85,7 @@
     setTimeout(function () {
       if (pendingApply === done) {
         pendingApply = null;
-        done("存储没有回应（可能已经删掉了，刷新看看）");
+        done(T("存储没有回应（可能已经删掉了，刷新看看）", "storage did not answer (it may already be gone — try refreshing)"));
       }
     }, 6000);
   }
@@ -129,18 +129,18 @@
     head.style.cssText =
       "display:flex;align-items:center;gap:10px;padding:14px 16px 10px;border-bottom:1px solid rgba(169,220,255,0.12);";
     var title = document.createElement("div");
-    title.textContent = "材质包管理";
+    title.textContent = T("材质包管理", "Texture packs");
     title.style.cssText = "font-size:16px;font-weight:600;color:#fff;";
     var spacer = document.createElement("div");
     spacer.style.cssText = "flex:1;";
     var reload = document.createElement("button");
-    reload.textContent = "刷新";
+    reload.textContent = T("刷新", "Refresh");
     reload.style.cssText = buttonCss("#1b2b3a", "#a9dcff");
     reload.onclick = function () {
       load();
     };
     var close = document.createElement("button");
-    close.textContent = "关闭";
+    close.textContent = T("关闭", "Close");
     close.style.cssText = buttonCss("#1b2b3a", "#a9dcff");
     close.onclick = hide;
     head.appendChild(title);
@@ -153,7 +153,7 @@
 
     status = document.createElement("div");
     status.style.cssText = "padding:10px 16px 14px;font-size:12.5px;color:#9fb3c6;";
-    status.textContent = "读取中…";
+    status.textContent = T("读取中…", "Loading…");
 
     card.appendChild(head);
     card.appendChild(body);
@@ -184,11 +184,11 @@
     name.style.cssText = "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
 
     var meta = document.createElement("div");
-    meta.textContent = pack.dir ? "文件夹" : sizeText(pack.size);
+    meta.textContent = pack.dir ? T("文件夹", "Folder") : sizeText(pack.size);
     meta.style.cssText = "font-size:12px;color:#8ea3b8;white-space:nowrap;";
 
     var del = document.createElement("button");
-    del.textContent = "删除";
+    del.textContent = T("删除", "Delete");
     del.style.cssText = buttonCss("#241a1c", "#ff9b8e");
     var armed = false;
     var timer = null;
@@ -196,31 +196,31 @@
       if (busy) return;
       if (!armed) {
         armed = true;
-        del.textContent = "确认删除";
+        del.textContent = T("确认删除", "Confirm delete");
         del.style.cssText = buttonCss("#5a2a24", "#ffd6cf");
         timer = setTimeout(function () {
           armed = false;
-          del.textContent = "删除";
+          del.textContent = T("删除", "Delete");
           del.style.cssText = buttonCss("#241a1c", "#ff9b8e");
         }, 4000);
         return;
       }
       clearTimeout(timer);
       busy = true;
-      del.textContent = "删除中…";
+      del.textContent = T("删除中…", "Deleting…");
       del.disabled = true;
-      setStatus("正在删除 " + nameOf(pack.path) + " …", false);
+      setStatus(T("正在删除 ", "Deleting ") + nameOf(pack.path) + " …", false);
       applyDelete(pack.path, function (error) {
         busy = false;
         if (error) {
-          notice = "删除失败：" + error;
+          notice = T("删除失败：", "Delete failed: ") + error;
           setStatus(notice, true);
-          del.textContent = "删除";
+          del.textContent = T("删除", "Delete");
           del.disabled = false;
           del.style.cssText = buttonCss("#241a1c", "#ff9b8e");
           return;
         }
-        notice = "已删除 " + nameOf(pack.path) + "，按 F5 刷新页面后就不在列表里了";
+        notice = T("已删除 ", "Deleted ") + nameOf(pack.path) + T("，按 F5 刷新页面后就不在列表里了", ", press F5 and it disappears from the list");
         setStatus(notice, false);
         load();
       });
@@ -238,7 +238,7 @@
     rows = packs;
     if (packs.length === 0) {
       var empty = document.createElement("div");
-      empty.textContent = "这个目录里没有材质包。";
+      empty.textContent = T("这个目录里没有材质包。", "No packs in this folder.");
       empty.style.cssText = "padding:18px 4px;color:#8ea3b8;";
       body.appendChild(empty);
       return;
@@ -252,13 +252,13 @@
     if (!panel) return;
     if (!window.incariStorage) {
       render([]);
-      setStatus("游戏还没初始化好存储，等进到标题界面再打开", true);
+      setStatus(T("游戏还没初始化好存储，等进到标题界面再打开", "Game storage is not ready yet — open this from the title screen"), true);
       return;
     }
-    setStatus("读取中…", false);
+    setStatus(T("读取中…", "Loading…"), false);
     call({ type: "stat", path: PACK_DIR }, function (m) {
       if (!m) {
-        setStatus("存储通道没有回应", true);
+        setStatus(T("存储通道没有回应", "Storage channel did not answer"), true);
         return;
       }
       var entries = m.entries || [];
@@ -274,11 +274,11 @@
       render(packs);
       var line =
         packs.length === 0
-          ? "当前没有可删的材质包。"
-          : "共 " + packs.length + " 个。删除只影响这个浏览器里的存储；内置材质不受影响。" + HINT;
+          ? T("当前没有可删的材质包。", "No packs to delete right now.")
+          : T("共 ", "Total ") + packs.length + T(" 个。删除只影响这个浏览器里的存储；内置材质不受影响。", " pack(s). Deleting only touches this browser storage; built-in textures stay.") + HINT;
       var st = window.incariStorage;
       var unsaved = st && typeof st.pending === "function" ? st.pending() : 0;
-      if (unsaved > 0) line += "（还有 " + unsaved + " 批改动没写入存储，稍等再点刷新）";
+      if (unsaved > 0) line += T("（还有 ", " (") + unsaved + T(" 批改动没写入存储，稍等再点刷新）", " changes not written to storage yet, wait a bit then refresh)");
       setStatus(notice ? notice + "。" + line : line, false);
     });
   }
@@ -318,8 +318,8 @@
     pill = document.createElement("button");
     pill.id = "ruian-packs-pill";
     pill.type = "button";
-    pill.textContent = "材质包";
-    pill.title = "打开材质包管理（F9）";
+    pill.textContent = T("材质包", "Packs");
+    pill.title = T("打开材质包管理（F9）", "Open texture pack manager (F9)");
     pill.style.cssText =
       "position:fixed;right:12px;bottom:12px;z-index:2147482000;padding:5px 12px;border-radius:999px;" +
       "border:1px solid rgba(169,220,255,0.3);background:rgba(18,29,40,0.82);color:#a9dcff;" +

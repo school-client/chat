@@ -58,13 +58,13 @@ var PRESET_KEYS = {
 var CLEAN_KEYS = ["key.hotbar.9", "key.hotbar.8", "key.hotbar.7", "key.saveToolbarActivator", "key.freelook",
 "key_key.hotbar.8:-96", "key_key.hotbar.7:-95"];
 // 全量兜底预设：version:1343 + 增强项 + 上述 11 项（纯文本 base64，无 gzip）。
-// 仅在"现有设置为空或损坏"时使用，保证一次启动后就干净可用。
+// 仅在T("现有设置为空或损坏", "existing settings empty or corrupt")时使用，保证一次启动后就干净可用。
 var FULL_PRESET_B64 =
 "dmVyc2lvbjoxMzQzCm1vZGVybl9sb2RSZW5kZXJpbmc6dHJ1ZQptb2Rlcm5fbG9kVmlld0Rpc3RhbmNlOjMyCm1vZGVybl9sb2RTdGFydERpc3RhbmNlOjcKcmVuZGVyRGlzdGFuY2U6NwpvZkNodW5rVXBkYXRlczoxCmNodW5rRml4OnRydWUKZm9nOnRydWUKbW9kZXJuX2VudGl0eUN1bGxpbmc6dHJ1ZQplbnRpdHlTaGFkb3dzOmZhbHNlCm1vZGVybl9zaG93T3duTmFtZXRhZzp0cnVlCm1heEZwczoyNjAKZW5hYmxlVnN5bmM6dHJ1ZQpwYXJ0aWNsZXM6MgphbzowCm1pcG1hcExldmVsczowCmZhbmN5R3JhcGhpY3M6ZmFsc2UKcmVuZGVyQ2xvdWRzOmZhbHNlCm1vZGVybl9ub1JhaW46dHJ1ZQptb2Rlcm5fbm9QYXJ0aWNsZXM6dHJ1ZQptb2Rlcm5fbm9HbGludDpmYWxzZQptb2Rlcm5fYmxvY2tGYWNlQ3VsbGluZzp0cnVlCm1vZGVybl9jaHVua01lc2hPcHRpbWl6YXRpb246dHJ1ZQptb2Rlcm5fY3J5c3RhbE9wdGltaXplcjp0cnVlCm1vZGVybl9lYXRpbmdPcHRpbWl6ZXI6dHJ1ZQptb2Rlcm5fbW90aW9uQmx1cjpmYWxzZQptb2Rlcm5fZnVsbGJyaWdodDp0cnVlCm1vZGVybl90b3RlbUNvdW50ZXI6ZmFsc2UKbW9kZXJuX2NsaXBwaW5nOmZhbHNlCmZvdjowLjUKcmVuZGVyRGlzdGFuY2U6NwpnYW1tYToxLjAKZ3VpU2NhbGU6MwpyZW5kZXJDbG91ZHM6ZmFsc2UKbW9kZXJuX2Z1bGxicmlnaHQ6dHJ1ZQprZXlfa2V5LmhvdGJhci45OjU2CmtleV9rZXkuaG90YmFyLjg6LTk3CmtleV9rZXkuaG90YmFyLjc6LTk2CmtleV9rZXkuc2F2ZVRvb2xiYXJBY3RpdmF0b3I6NDcKa2V5X2tleS5mcmVlbG9vazoyOQ==";
 async function applyPreset() {
 try {
 if (typeof window.__ruianStorageReadOptions !== "function") {
-console.warn("[RuianPreset] ruianstorage 未加载，跳过。");
+console.warn(T("[RuianPreset] ruianstorage 未加载，跳过。", "[RuianPreset] ruianstorage not loaded, skipping."));
 return false;
 }
 var text = await window.__ruianStorageReadOptions();
@@ -91,13 +91,13 @@ newText = window.__ruianStorageB64ToText(FULL_PRESET_B64);
 }
 var ok = await window.__ruianStorageWriteOptions(newText);
 if (ok) {
-console.log("[RuianPreset] v3.0 已写入（来源: " + source + "，共 " + Object.keys(map).length + " 项设置，渲染距离:7，FOV:90）。");
+console.log(T("[RuianPreset] v3.0 已写入（来源: ", "[RuianPreset] v3.0 written (source: ") + source + T("，共 ", ", total ") + Object.keys(map).length + T(" 项设置，渲染距离:7，FOV:90）。", " settings, render distance:7, FOV:90)."));
 } else {
-console.error("[RuianPreset] 写入失败！请查看上方 [RuianStorage] 日志（无痕模式/禁用 localStorage 时无法写入）。");
+console.error(T("[RuianPreset] 写入失败！请查看上方 [RuianStorage] 日志（无痕模式/禁用 localStorage 时无法写入）。", "[RuianPreset] write failed! Check the [RuianStorage] log above (writes fail in private mode / with localStorage disabled)."));
 }
 return ok;
 } catch (ex) {
-console.error("[RuianPreset] 应用失败（不影响游戏启动）: " + ex);
+console.error(T("[RuianPreset] 应用失败（不影响游戏启动）: ", "[RuianPreset] failed to apply (the game still starts): ") + ex);
 return false;
 }
 }
@@ -110,8 +110,8 @@ window.__ruianPreset = {
 apply: function () { return applyPreset(); },
 dump: function () {
 return window.__ruianStorageReadOptions().then(function (t) {
-return t === null ? "（设置不存在）" : t;
-}).catch(function (e) { return "解码失败: " + e; });
+return t === null ? T("（设置不存在）", "(no settings)") : t;
+}).catch(function (e) { return T("解码失败: ", "decode failed: ") + e; });
 }
 };
 })();

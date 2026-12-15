@@ -22,7 +22,8 @@ createApp({
       const boost = this.boostEnabled ? '1' : '0';
       localStorage.setItem('boostEnabled', boost);
       const sep = route.indexOf('?') === -1 ? '?' : '&';
-      window.location.assign(route + sep + 'boost=' + boost);
+      var lang = (window.RUIAN_LANG === 'zh' ? 'zh' : 'en');
+      window.location.assign(route + sep + 'boost=' + boost + '&lang=' + lang);
     },
     onMouseMove(event) {
       const w = window.innerWidth || 1;

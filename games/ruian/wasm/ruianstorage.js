@@ -13,7 +13,7 @@
 *   - IndexedDB 数据库 _net_lax1dude_eaglercraft_v1_8_internal_
 *     PlatformFilesystem_1_12_2_ 只用于其他文件（世界存档等），
 *     游戏设置不读 IndexedDB /options。
-*   v1.0/v1.1 写 IndexedDB /options 是给"死数据"，游戏根本不读
+*   v1.0/v1.1 写 IndexedDB /options 是给T("死数据", "dead data")，游戏根本不读
 *   → 这就是预设/屏蔽一直不生效的真正根因。
 *
 * 键名说明（实测确认）：
@@ -62,11 +62,11 @@ if (!raw) { resolve(null); return; }
 try {
 resolve(b64ToText(raw));
 } catch (ex) {
-console.warn("[RuianStorage] 设置解码失败（将被重建）: " + ex);
+console.warn(T("[RuianStorage] 设置解码失败（将被重建）: ", "[RuianStorage] settings decode failed (will be rebuilt): ") + ex);
 resolve(null);
 }
 } catch (ex) {
-console.warn("[RuianStorage] 读取失败: " + ex);
+console.warn(T("[RuianStorage] 读取失败: ", "[RuianStorage] read failed: ") + ex);
 resolve(null);
 }
 });
@@ -79,14 +79,14 @@ var ls = getStorage();
 if (!ls) { resolve(false); return; }
 try {
 ls.setItem(FULL_KEY, textToB64(text));
-console.log("[RuianStorage] /options 已写入 localStorage（" + (text.split("\n").length) + " 行）");
+console.log(T("[RuianStorage] /options 已写入 localStorage（", "[RuianStorage] /options written to localStorage (") + (text.split("\n").length) + T(" 行）", " lines)"));
 resolve(true);
 } catch (ex) {
-console.warn("[RuianStorage] 写入失败: " + ex);
+console.warn(T("[RuianStorage] 写入失败: ", "[RuianStorage] write failed: ") + ex);
 resolve(false);
 }
 } catch (ex) {
-console.warn("[RuianStorage] 写入失败: " + ex);
+console.warn(T("[RuianStorage] 写入失败: ", "[RuianStorage] write failed: ") + ex);
 resolve(false);
 }
 });
@@ -118,7 +118,7 @@ read: function () { return window.__ruianStorageReadOptions(); },
 write: function (t) { return window.__ruianStorageWriteOptions(t); },
 dump: function () {
 return window.__ruianStorageReadOptions().then(function (t) {
-return t === null ? "（设置不存在）" : t;
+return t === null ? T("（设置不存在）", "(no settings)") : t;
 });
 }
 };

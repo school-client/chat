@@ -126,6 +126,8 @@ const DICT = {
   'lang.title': ['切换到中文', 'Switch to English'],
 
   /* games shelf */
+  'side.chat': ['Chat', '聊天'],
+  'side.games': ['Games', '游戏'],
   'games.label': ['GAMES', '游戏'],
   'games.label.short': ['Games', '游戏'],
   'games.cta': ['Play Ruian Client', '直接玩 Ruian Client'],

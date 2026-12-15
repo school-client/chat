@@ -2,7 +2,7 @@
  * Eaglercraft X Autoclicker  v1.11  (Ruian Client)
  * 按键:  V = 开关连点器(不弹窗)   | 或 点 AC 圆钮 = 参数面板
  *       长按左键/右键自动连点, CPS 1~100, 支持 CPS 随机跳动
- * v1.11: 修复旧版面板出现两个"跳动幅度"滑块 + 数值 NaN 的 bug;
+ * v1.11: 修复旧版面板出现两个T("跳动幅度", "Jitter amount")滑块 + 数值 NaN 的 bug;
  *        面板只保留一个跳动幅度滑块, CPS 用 [-] [+] 按钮调节;
  *        加载时输出 [RuianAC] v1.11 日志方便确认版本
  * v1.10: 修复面板按钮按不了(打开面板自动退出指针锁定);
@@ -152,7 +152,7 @@
       saveSettings();
       updateBtn();
       if (!settings.enabled) stop();
-      toast('连点器 ' + (settings.enabled ? '开启' : '关闭'));
+      toast(T("连点器 ", "Auto clicker ") + (settings.enabled ? T("开启", "ON") : T("关闭", "OFF")));
       if (settings.enabled) ensureRunning();
       return;
     }
@@ -169,7 +169,7 @@
     if (btnEl && btnEl.isConnected) return;
     btnEl = document.createElement('div');
     btnEl.textContent = 'AC';
-    btnEl.title = '连点器: 点击打开设置 (V 开关 / | 面板)';
+    btnEl.title = T("连点器: 点击打开设置 (V 开关 / | 面板)", "Auto clicker: click for settings (V toggle / | panel)");
     btnEl.style.cssText = 'position:fixed;top:8px;right:8px;z-index:2147483646;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:bold 12px/1 sans-serif;color:#fff;cursor:pointer;user-select:none;box-shadow:0 2px 8px rgba(0,0,0,.4);background:' + (settings.enabled ? '#2ecc71' : '#555') + ';';
     btnEl.addEventListener('click', function (e) {
       e.stopPropagation();
@@ -211,7 +211,7 @@
   function cpsRow() {
     var r = document.createElement('div');
     r.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin:8px 0;';
-    var l = document.createElement('span'); l.textContent = 'CPS 速度'; l.style.color = '#ccc';
+    var l = document.createElement('span'); l.textContent = T("CPS 速度", "CPS speed"); l.style.color = '#ccc';
     var grp = document.createElement('div');
     grp.style.cssText = 'display:flex;align-items:center;gap:6px;';
     var v = document.createElement('span');
@@ -234,21 +234,21 @@
     panelEl.style.cssText = 'position:fixed;top:12px;right:54px;z-index:2147483647;width:260px;background:rgba(18,18,24,.94);color:#eee;border:1px solid #333;border-radius:10px;padding:14px;font:13px/1.5 sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.5);';
     var h = document.createElement('div');
     h.style.cssText = 'font-weight:bold;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;';
-    h.innerHTML = '<span>连点器设置</span><span style="color:#888;font-weight:normal;font-size:11px">| 关闭</span>';
+    h.innerHTML = T('<span>连点器设置</span><span style="color:#888;font-weight:normal;font-size:11px">| 关闭</span>', '<span>Auto clicker settings</span><span style="color:#888;font-weight:normal;font-size:11px">| Close</span>');
     panelEl.appendChild(h);
-    panelEl.appendChild(row('启用连点器', toggle('enabled', function (v) {
+    panelEl.appendChild(row(T("启用连点器", "Enable auto clicker"), toggle('enabled', function (v) {
       if (!v) stop();
       updateBtn();
-      toast('连点器 ' + (v ? '开启' : '关闭'));
+      toast(T("连点器 ", "Auto clicker ") + (v ? T("开启", "ON") : T("关闭", "OFF")));
     })));
     panelEl.appendChild(cpsRow());
-    panelEl.appendChild(row('左键连点', toggle('left')));
-    panelEl.appendChild(row('右键连点', toggle('right')));
-    panelEl.appendChild(row('CPS 跳动', toggle('jitter')));
-    panelEl.appendChild(slider('jitterPct', 0, 50, 1, '跳动幅度', '%'));
+    panelEl.appendChild(row(T("左键连点", "Left-click auto"), toggle('left')));
+    panelEl.appendChild(row(T("右键连点", "Right-click auto"), toggle('right')));
+    panelEl.appendChild(row(T("CPS 跳动", "CPS jitter"), toggle('jitter')));
+    panelEl.appendChild(slider('jitterPct', 0, 50, 1, T("跳动幅度", "Jitter amount"), '%'));
     var tip = document.createElement('div');
     tip.style.cssText = 'margin-top:8px;color:#999;font-size:11px;line-height:1.8;';
-    tip.innerHTML = 'V 开关连点 · | 此面板<br>长按左/右键自动连点';
+    tip.innerHTML = T("V 开关连点 · | 此面板<br>长按左/右键自动连点", "V toggles auto-click · | opens this panel<br>Hold left/right button to auto-click");
     panelEl.appendChild(tip);
     document.body.appendChild(panelEl);
   }

@@ -34,13 +34,13 @@
   };
 
   var KINDS = [
-    { id: "all", label: "全部" },
-    { id: "craft", label: "合成" },
-    { id: "cook", label: "烧炼" },
-    { id: "stone", label: "切石" },
-    { id: "smith", label: "锻造" },
-    { id: "brew", label: "酿造" },
-    { id: "special", label: "特殊" }
+    { id: "all", label: T("全部", "All") },
+    { id: "craft", label: T("合成", "Crafting") },
+    { id: "cook", label: T("烧炼", "Smelting") },
+    { id: "stone", label: T("切石", "Stonecutting") },
+    { id: "smith", label: T("锻造", "Smithing") },
+    { id: "brew", label: T("酿造", "Brewing") },
+    { id: "special", label: T("特殊", "Special") }
   ];
 
   var D = null; // RUIAN_RECIPES
@@ -113,7 +113,7 @@
     var one = split(value);
     if (!one) return box;
     box.appendChild(icon(one.id, (size || 40) - 10));
-    box.title = labelOf(one.id) + (one.alts > 1 ? " 等 " + one.alts + " 种" : "");
+    box.title = labelOf(one.id) + (one.alts > 1 ? T(" 等 ", " and ") + one.alts + T(" 种", " variants") : "");
     if (one.alts > 1) {
       var badge = document.createElement("div");
       badge.textContent = one.alts;
@@ -222,12 +222,12 @@
   }
 
   function machineName(t) {
-    if (t === "smelt") return "熔炉";
-    if (t === "blast") return "高炉";
-    if (t === "smoke") return "烟熏炉";
-    if (t === "campfire") return "营火";
-    if (t === "stone") return "切石机";
-    if (t === "brew") return "酿造台";
+    if (t === "smelt") return T("熔炉", "Furnace");
+    if (t === "blast") return T("高炉", "Blast furnace");
+    if (t === "smoke") return T("烟熏炉", "Smoker");
+    if (t === "campfire") return T("营火", "Campfire");
+    if (t === "stone") return T("切石机", "Stonecutter");
+    if (t === "brew") return T("酿造台", "Brewing stand");
     return "";
   }
 
@@ -242,12 +242,12 @@
 
   function recipeKindName(rec) {
     var k = kindOf(rec);
-    if (k === "craft") return rec.t === "shaped" ? "有序合成" : "无序合成";
+    if (k === "craft") return rec.t === "shaped" ? T("有序合成", "Shaped crafting") : T("无序合成", "Shapeless crafting");
     if (k === "cook") return machineName(rec.t);
-    if (k === "stone") return "切石机";
-    if (k === "smith") return "锻造台";
-    if (k === "brew") return "酿造台";
-    return "特殊";
+    if (k === "stone") return T("切石机", "Stonecutter");
+    if (k === "smith") return T("锻造台", "Smithing table");
+    if (k === "brew") return T("酿造台", "Brewing stand");
+    return T("特殊", "Special");
   }
 
   /* ---------- 右侧详情 ---------- */
@@ -265,7 +265,7 @@
     detailEl.textContent = "";
     if (!picked) {
       var hint = document.createElement("div");
-      hint.textContent = "左边点一个物品，这里显示它的配方。";
+      hint.textContent = T("左边点一个物品，这里显示它的配方。", "Pick an item on the left to see its recipes here.");
       hint.style.cssText = "color:" + C.faint + ";padding:20px 4px;";
       detailEl.appendChild(hint);
       return;
@@ -290,7 +290,7 @@
 
     if (list.length === 0) {
       var none = document.createElement("div");
-      none.textContent = "这个分类下没有配方。";
+      none.textContent = T("这个分类下没有配方。", "No recipes in this category.");
       none.style.cssText = "color:" + C.faint + ";";
       detailEl.appendChild(none);
       return;
@@ -367,7 +367,7 @@
     }
     if (uses.length) {
       var uh = document.createElement("div");
-      uh.textContent = "可用来合成";
+      uh.textContent = T("可用来合成", "Used to craft");
       uh.style.cssText = "margin:16px 0 6px;font-size:12px;color:" + C.faint + ";";
       detailEl.appendChild(uh);
       var wrap = document.createElement("div");
@@ -386,18 +386,18 @@
   }
 
   function specialNote(k) {
-    if (k === "bannerduplicate") return "把两面同花纹的旗帜叠起来复制一份。";
-    if (k === "bookcloning") return "成书 + 书与笔（或空白书）复制成多本。";
-    if (k === "decorated_pot") return "四个陶片按图案合成装饰罐，图案由四块陶片决定。";
-    if (k === "firework_rocket") return "纸 + 火药做火箭；加星形烟火让它有图案，火药越多飞得越高。";
-    if (k === "firework_star") return "火药 + 染料做星形烟火，加形状/闪烁材料改图案。";
-    if (k === "firework_star_fade") return "星形烟火 + 染料做出淡出颜色。";
-    if (k === "mapextending") return "空地图 + 纸扩大地图范围。";
-    if (k === "repairitem") return "两件同种、损坏的装备叠起来修，会消耗耐久上限。";
-    if (k === "shielddecoration") return "盾牌 + 旗帜，把旗帜图案印到盾上。";
-    if (k === "dye") return "染料给可染色物品上色。";
-    if (k === "transmute") return "把一种材料换成另一种，图案由材料决定。";
-    if (k === "imbue") return "给物品灌注效果。";
+    if (k === "bannerduplicate") return T("把两面同花纹的旗帜叠起来复制一份。", "Stack two banners with the same pattern to duplicate one.");
+    if (k === "bookcloning") return T("成书 + 书与笔（或空白书）复制成多本。", "Written book + book and quill (or book) copies it.");
+    if (k === "decorated_pot") return T("四个陶片按图案合成装饰罐，图案由四块陶片决定。", "Four pottery sherds make a decorated pot; the pattern comes from the sherds.");
+    if (k === "firework_rocket") return T("纸 + 火药做火箭；加星形烟火让它有图案，火药越多飞得越高。", "Paper + gunpowder makes a rocket; add a firework star for a pattern, more gunpowder flies higher.");
+    if (k === "firework_star") return T("火药 + 染料做星形烟火，加形状/闪烁材料改图案。", "Gunpowder + dye makes a firework star; shape/flicker materials change it.");
+    if (k === "firework_star_fade") return T("星形烟火 + 染料做出淡出颜色。", "Firework star + dye adds a fade colour.");
+    if (k === "mapextending") return T("空地图 + 纸扩大地图范围。", "Empty map + paper zooms the map out.");
+    if (k === "repairitem") return T("两件同种、损坏的装备叠起来修，会消耗耐久上限。", "Combine two damaged items of the same kind to repair; it costs durability cap.");
+    if (k === "shielddecoration") return T("盾牌 + 旗帜，把旗帜图案印到盾上。", "Shield + banner prints the banner pattern onto the shield.");
+    if (k === "dye") return T("染料给可染色物品上色。", "Dye colours dyeable items.");
+    if (k === "transmute") return T("把一种材料换成另一种，图案由材料决定。", "Transmute one material into another; the material sets the pattern.");
+    if (k === "imbue") return T("给物品灌注效果。", "Imbue an item with an effect.");
     return "";
   }
 
@@ -454,7 +454,7 @@
 
   function applyFilter() {
     if (!D) {
-      if (footEl) footEl.textContent = "正在加载配方数据…";
+      if (footEl) footEl.textContent = T("正在加载配方数据…", "Loading recipe data…");
       return;
     }
     var q = query.trim().toLowerCase();
@@ -469,8 +469,8 @@
     }
     if (footEl) {
       footEl.textContent =
-        shown + " / " + rows.length + " 个物品有配方 · 26.3 全部 " + D.recipes.length +
-        " 条 · 点物品看配方，← → 换配方，V 或 Esc 关闭";
+        shown + " / " + rows.length + T(" 个物品有配方 · 26.3 全部 ", " items have recipes · 26.3 has ") + D.recipes.length +
+        T(" 条 · 点物品看配方，← → 换配方，V 或 Esc 关闭", " recipes · click an item for its recipe, ← → cycles, V or Esc closes");
     }
   }
 
@@ -516,11 +516,11 @@
     head.style.cssText =
       "display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid " + C.line + ";";
     var title = document.createElement("div");
-    title.textContent = "配方书";
+    title.textContent = T("配方书", "Recipe book");
     title.style.cssText = "font-size:16px;font-weight:600;color:#fff;flex:none;";
     searchEl = document.createElement("input");
     searchEl.type = "text";
-    searchEl.placeholder = "搜索物品…";
+    searchEl.placeholder = T("搜索物品…", "Search items…");
     searchEl.style.cssText =
       "flex:1;min-width:80px;padding:5px 10px;border-radius:7px;background:#0e1721;" +
       "border:1px solid rgba(169,220,255,0.2);color:" + C.text + ";font:inherit;font-size:13px;outline:none;";
@@ -529,7 +529,7 @@
       applyFilter();
     });
     var close = document.createElement("button");
-    close.textContent = "关闭";
+    close.textContent = T("关闭", "Close");
     close.style.cssText = btnCss();
     close.onclick = hide;
     head.appendChild(title);
@@ -606,13 +606,13 @@
       var t = setInterval(function () {
         if (!loading) {
           clearInterval(t);
-          done(D && A ? null : new Error("数据没有加载成功"));
+          done(D && A ? null : new Error(T("数据没有加载成功", "Data failed to load")));
         }
       }, 60);
       return;
     }
     loading = true;
-    if (footEl) footEl.textContent = "正在加载配方数据…";
+    if (footEl) footEl.textContent = T("正在加载配方数据…", "Loading recipe data…");
     scriptOnce(dataUrl, function (err) {
       if (err) {
         loading = false;
@@ -624,7 +624,7 @@
         D = window.RUIAN_RECIPES || null;
         A = window.RUIAN_ATLAS || null;
         if (!D || !A) {
-          done(new Error("配方数据不完整"));
+          done(new Error(T("配方数据不完整", "Recipe data is incomplete")));
           return;
         }
         if (atlasImg && atlasImg.complete) {
@@ -636,7 +636,7 @@
           done(null);
         };
         atlasImg.onerror = function () {
-          done(new Error("图标图集加载失败"));
+          done(new Error(T("图标图集加载失败", "Failed to load the icon atlas")));
         };
         atlasImg.src = A;
       });
@@ -651,7 +651,7 @@
     if (document.pointerLockElement) document.exitPointerLock();
     loadData(function (err) {
       if (err) {
-        if (footEl) footEl.textContent = "配方数据加载失败：" + err.message + "（刷新页面再试）";
+        if (footEl) footEl.textContent = T("配方数据加载失败：", "Recipe data failed to load: ") + err.message + T("（刷新页面再试）", " (refresh and try again)");
         return;
       }
       if (rows.length === 0) buildRows();

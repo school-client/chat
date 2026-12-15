@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0f1117" />
 <meta name="color-scheme" content="dark" />
 <title>Fast Chat · Live chat</title>
-<link rel="stylesheet" href="assets/style.css?v=11" />
+<link rel="stylesheet" href="assets/style.css?v=12" />
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1492814364724558" crossorigin="anonymous"></script>
 </head>
 <body>
@@ -22,7 +22,7 @@
 <section class="auth" id="authView" hidden>
   <aside class="auth-rail" id="authRail">
     <div class="rail-head" data-i18n="games.label">GAMES</div>
-    <div class="games" id="gameListRail"></div>
+    <div class="game-cards" id="gameListRail"></div>
     <p class="rail-note" data-i18n="games.rail.note">Play without an account.</p>
   </aside>
 
@@ -73,32 +73,39 @@
   <div class="scrim" id="scrim"></div>
 
   <aside class="sidebar" id="sidebar">
-    <div class="me">
-      <span class="avatar" id="myAvatar">?</span>
-      <div class="me-text">
-        <strong id="myName">—</strong>
-        <span class="me-links">
-          <button class="link" id="editName" type="button" data-i18n="me.nickname">Nickname</button>
-          <button class="link" id="logoutBtn" type="button" data-i18n="me.signout">Sign out</button>
-        </span>
+    <div class="side-switch">
+      <button class="side-tab is-on" type="button" data-panel="chat" data-i18n="side.chat">Chat</button>
+      <button class="side-tab" type="button" data-panel="games" data-i18n="side.games">Games</button>
+    </div>
+
+    <div class="side-panel" id="panelChat">
+      <div class="me">
+        <span class="avatar" id="myAvatar">?</span>
+        <div class="me-text">
+          <strong id="myName">—</strong>
+          <span class="me-links">
+            <button class="link" id="editName" type="button" data-i18n="me.nickname">Nickname</button>
+            <button class="link" id="logoutBtn" type="button" data-i18n="me.signout">Sign out</button>
+          </span>
+        </div>
+        <span class="status-dot" id="statusDot" data-state="connecting" data-i18n-title="status.title" title="Connection status"></span>
       </div>
-      <span class="status-dot" id="statusDot" data-state="connecting" data-i18n-title="status.title" title="Connection status"></span>
+
+      <div class="room-head">
+        <span data-i18n="rooms.label">ROOMS</span>
+      </div>
+
+      <nav class="rooms" id="roomList"></nav>
+
+      <div class="conn" id="connText" data-i18n="status.connecting">Connecting…</div>
     </div>
 
-    <div class="room-head">
-      <span data-i18n="rooms.label">ROOMS</span>
+    <div class="side-panel" id="panelGames" hidden>
+      <div class="room-head">
+        <span data-i18n="games.label">GAMES</span>
+      </div>
+      <div class="game-cards" id="gameList"></div>
     </div>
-
-    <nav class="rooms" id="roomList"></nav>
-
-    <div class="room-head games-head">
-      <span data-i18n="games.label">GAMES</span>
-      <button class="icon-btn" id="gamesFullBtn" type="button" data-i18n-title="hint.games.full" title="Open the game shelf full screen">⤢</button>
-    </div>
-
-    <div class="games" id="gameList"></div>
-
-    <div class="conn" id="connText" data-i18n="status.connecting">Connecting…</div>
   </aside>
 
   <main class="chat">
@@ -181,6 +188,6 @@
 
 <script type="module" src="assets/app.js?v=12"></script>
 <script type="module" src="assets/prune.js?v=2"></script>
-<script type="module" src="assets/games.js?v=3"></script>
+<script type="module" src="assets/games.js?v=4"></script>
 </body>
 </html>

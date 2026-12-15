@@ -49,7 +49,7 @@ return v === "1" || v === "true" || v === "on";
 async function applyBoostSettings() {
 try {
 if (typeof window.__ruianStorageReadOptions !== "function") {
-console.warn("[EaglerBoost] ruianstorage 未加载，跳过设置注入。");
+console.warn(T("[EaglerBoost] ruianstorage 未加载，跳过设置注入。", "[EaglerBoost] ruianstorage not loaded, skipping settings injection."));
 return false;
 }
 var text = await window.__ruianStorageReadOptions();
@@ -57,7 +57,7 @@ var map = {};
 if (text !== null && text.length > 0) {
 map = window.__ruianStorageParse(text);
 } else {
-console.warn("[EaglerBoost] 设置不存在，将用完整增强预设初始化。");
+console.warn(T("[EaglerBoost] 设置不存在，将用完整增强预设初始化。", "[EaglerBoost] no settings found, initialising with the full boost preset."));
 }
 // BOOST 预设解析并合并覆盖
 var boostMap = window.__ruianStorageParse(window.__ruianStorageB64ToText(BOOST_SETTINGS_B64));
@@ -67,11 +67,11 @@ map[k] = boostMap[k];
 var newText = window.__ruianStorageSerialize(map);
 var ok = await window.__ruianStorageWriteOptions(newText);
 if (ok) {
-console.log("[EaglerBoost] 性能增强设置已写入 v3.4（渲染7/ maxFps120/ 无粒子/ 关雾）。");
+console.log(T("[EaglerBoost] 性能增强设置已写入 v3.4（渲染7/ maxFps120/ 无粒子/ 关雾）。", "[EaglerBoost] Performance preset written v3.4 (render distance 7 / maxFps 120 / no particles / fog off)."));
 }
 return ok;
 } catch (ex) {
-console.error("[EaglerBoost] 写入设置失败: " + ex);
+console.error(T("[EaglerBoost] 写入设置失败: ", "[EaglerBoost] failed to write settings: ") + ex);
 return false;
 }
 }
@@ -90,16 +90,16 @@ opts.useWebGLExt = true;
 // ---- 游戏设置注入（localStorage，经 ruianstorage）----
 if (boost) {
 return applyBoostSettings().then(function (ok) {
-console.log("[EaglerBoost] 性能增强 Mod v3.4 已开启：LOD 区块渲染 / 实体加载优化 / FPS 提升。");
+console.log(T("[EaglerBoost] 性能增强 Mod v3.4 已开启：LOD 区块渲染 / 实体加载优化 / FPS 提升。", "[EaglerBoost] Performance mod v3.4 on: LOD chunk rendering / entity loading / FPS boost."));
 return ok;
 });
 } else {
-console.log("[EaglerBoost] 性能增强 Mod 已关闭（?boost=0），不改动设置。");
+console.log(T("[EaglerBoost] 性能增强 Mod 已关闭（?boost=0），不改动设置。", "[EaglerBoost] Performance mod off (?boost=0), settings untouched."));
 return Promise.resolve(false);
 }
 } catch (ex) {
 // 任何异常都不允许影响游戏本体启动
-console.error("[EaglerBoost] 初始化失败（已忽略）: " + ex);
+console.error(T("[EaglerBoost] 初始化失败（已忽略）: ", "[EaglerBoost] init failed (ignored): ") + ex);
 return Promise.resolve(false);
 }
 };

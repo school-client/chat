@@ -1,7 +1,7 @@
 /**
- * Games shelf — the playable builds live under /games/<id>/ and run in an iframe
- * so the chat keeps its Firebase session while you play. Nothing here needs an
- * account: the shelf is also rendered on the sign-in screen.
+ * Games shelf — two panes in the left rail: Chat (rooms) and Games (cards).
+ * Each card carries a language switch (English first, 中文 second); the choice is
+ * passed to the game as ?lang=en|zh. Nothing here needs an account.
  */
 
 const SHELF = [
@@ -21,8 +21,9 @@ const SHELF = [
   },
 ];
 
+const LANG_KEY = 'ruian.lang';
 const hosts = [
-  document.getElementById('gameList'), // chat sidebar
+  document.getElementById('gameList'), // chat sidebar → Games pane
   document.getElementById('gameListRail'), // sign-in rail
 ];
 
@@ -34,36 +35,90 @@ const icoEl = document.getElementById('gameIco');
 
 let active = null;
 
-function buildItem(game) {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'game-item';
-  btn.dataset.game = game.id;
-  btn.title = `Play ${game.name}`;
+function getLang() {
+  try {
+    return localStorage.getItem(LANG_KEY) === 'zh' ? 'zh' : 'en';
+  } catch (e) {
+    return 'en';
+  }
+}
+
+function setLang(lang) {
+  try {
+    localStorage.setItem(LANG_KEY, lang === 'zh' ? 'zh' : 'en');
+  } catch (e) {}
+}
+
+function gameUrl(game) {
+  return `${game.src}?lang=${getLang()}`;
+}
+
+function buildCard(game) {
+  const card = document.createElement('div');
+  card.className = 'game-card';
+  card.dataset.game = game.id;
+
+  const head = document.createElement('button');
+  head.type = 'button';
+  head.className = 'card-head';
+  head.title = `Play ${game.name}`;
 
   const ico = document.createElement('span');
-  ico.className = 'game-ico';
+  ico.className = 'card-ico';
   ico.textContent = game.icon;
 
-  const meta = document.createElement('span');
-  meta.className = 'game-meta';
+  const text = document.createElement('span');
+  text.className = 'card-text';
   const name = document.createElement('strong');
   name.textContent = game.name;
   const sub = document.createElement('small');
   sub.textContent = game.sub;
-  meta.append(name, sub);
+  text.append(name, sub);
 
-  btn.append(ico, meta);
-  btn.addEventListener('click', () => open(game));
-  return btn;
+  head.append(ico, text);
+  head.addEventListener('click', () => open(game));
+
+  const row = document.createElement('div');
+  row.className = 'lang-row';
+
+  [
+    { id: 'en', label: 'English' },
+    { id: 'zh', label: '中文' },
+  ].forEach((opt) => {
+    const pill = document.createElement('button');
+    pill.type = 'button';
+    pill.className = 'lang-pill';
+    pill.dataset.lang = opt.id;
+    pill.textContent = opt.label;
+    pill.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setLang(opt.id);
+      syncLang();
+      if (active && active.id === game.id && !shellEl.hidden) {
+        frameEl.src = gameUrl(game);
+      }
+    });
+    row.append(pill);
+  });
+
+  card.append(head, row);
+  return card;
+}
+
+function syncLang() {
+  const lang = getLang();
+  document.querySelectorAll('.lang-pill').forEach((el) => {
+    el.classList.toggle('is-on', el.dataset.lang === lang);
+  });
 }
 
 function render() {
   hosts.forEach((host) => {
     if (!host) return;
     host.textContent = '';
-    SHELF.forEach((game) => host.append(buildItem(game)));
+    SHELF.forEach((game) => host.append(buildCard(game)));
   });
+  syncLang();
 }
 
 function open(game) {
@@ -71,11 +126,11 @@ function open(game) {
   titleEl.textContent = game.name;
   subEl.textContent = game.sub;
   icoEl.textContent = game.icon;
-  frameEl.src = game.src;
+  frameEl.src = gameUrl(game);
   shellEl.hidden = false;
   document.body.classList.add('game-open');
-  document.querySelectorAll('.game-item').forEach((el) => {
-    el.classList.toggle('active', el.dataset.game === game.id);
+  document.querySelectorAll('.game-card').forEach((el) => {
+    el.classList.toggle('is-on', el.dataset.game === game.id);
   });
 }
 
@@ -85,23 +140,44 @@ function close() {
   document.body.classList.remove('game-open');
 }
 
+/* ---- left rail: switch between the chat pane and the games pane ---- */
+function switchPanel(name) {
+  document.querySelectorAll('.side-tab').forEach((tab) => {
+    tab.classList.toggle('is-on', tab.dataset.panel === name);
+  });
+  const chat = document.getElementById('panelChat');
+  const games = document.getElementById('panelGames');
+  if (chat) chat.hidden = name !== 'chat';
+  if (games) games.hidden = name !== 'games';
+}
+
+document.querySelectorAll('.side-tab').forEach((tab) => {
+  tab.addEventListener('click', () => switchPanel(tab.dataset.panel));
+});
+
 document.getElementById('gameClose')?.addEventListener('click', close);
 
 document.getElementById('gameReload')?.addEventListener('click', () => {
-  if (active) frameEl.src = active.src;
+  if (active) frameEl.src = gameUrl(active);
 });
 
 document.getElementById('gameExternal')?.addEventListener('click', () => {
-  if (active) window.open(active.src, '_blank', 'noopener');
+  if (active) window.open(gameUrl(active), '_blank', 'noopener');
 });
 
-/* Mobile header button, the sign-in CTA, and the "expand" icon all open the shelf. */
-['gamesBtn', 'gamesFullBtn', 'authGames'].forEach((id) => {
-  document.getElementById(id)?.addEventListener('click', () => open(active || SHELF[0]));
+/* Mobile header button: open the drawer on the Games pane. */
+document.getElementById('gamesBtn')?.addEventListener('click', () => {
+  switchPanel('games');
+  const sidebar = document.getElementById('sidebar');
+  const scrim = document.getElementById('scrim');
+  sidebar?.classList.add('open');
+  scrim?.classList.add('show');
 });
+
+document.getElementById('authGames')?.addEventListener('click', () => open(active || SHELF[0]));
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !shellEl.hidden) close();
+  if (e.key === 'Escape' && shellEl && !shellEl.hidden) close();
 });
 
 render();
