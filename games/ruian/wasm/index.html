@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html style="width:100%;height:100%;background-color:black;">
+	<style>
+  * {
+    cursor: url('67.png'), auto !important;
+  }
+		
+</style>
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0" />
+		<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+		<meta http-equiv="Pragma" content="no-cache" />
+		<meta http-equiv="Expires" content="0" />
+		<meta name="description" content="Eaglercraft 1.12 WASM-GC test directory HTML page" />
+		<meta name="keywords" content="eaglercraftminecraft, 1.12, 1.12.2" />
+		<title>google classroom</title>
+		<meta property="og:locale" content="en-US" />
+		<meta property="og:type" content="website" />
+		<meta property="og:title" content="Eaglercraft 1.12 WASM-GC" />
+		<meta property="og:description" content="test directory HTML page" />
+		<link type="image/png" rel="shortcut icon" href="7878.png" />
+		<!-- Ruian 设置存储桥接：游戏设置存在 localStorage[_eaglercraft_1.12.g]（实测确认），必须先加载 -->
+		<script type="text/javascript" src="ruianstorage.js?v=1.2"></script>
+		<!-- EaglerBoost 性能增强 Mod：必须在 eagruntime.js 之前加载 -->
+		<script type="text/javascript" src="perfmod.js?v=3.4"></script>
+		<!-- Ruian AutoClicker 连点器 Mod：必须在 eagruntime.js 之前加载 -->
+		<script type="text/javascript" src="autoclicker.js?v=1.11"></script>
+		<!-- Ruian 首次启动设置预设：必须在 eagruntime.js 之前加载 -->
+		<script type="text/javascript" src="preset.js?v=3.0"></script>
+		<!-- Ruian Mod 屏蔽：锁定关闭指定 Modern 功能（Mod 菜单已开放）。必须在 eagruntime.js 之前加载 -->
+		<script type="text/javascript" src="modfilter.js?v=3.2"></script>
+		<script type="text/javascript">
+			"use strict";
+			window.addEventListener("load", async function() {
+				if(window.location.href.indexOf("file:") === 0) {
+					alert("HTTP please, do not open this file locally, run a local HTTP server and load it via HTTP");
+				}else if(typeof WebAssembly.Suspending === "undefined") {
+					alert("JSPI is not enabled, please enable it in chrome://flags");
+				}else {
+					const splash = document.createElement("div");
+					splash.style.width = "100%";
+					splash.style.height = "100%";
+					splash.style.imageRendering = "pixelated";
+					splash.style.background = "center / contain no-repeat url(splash.png), 0px 0px / 1000000% 1000000% no-repeat url(splash.png) white";
+					document.body.appendChild(splash);
+				
+					console.log("Downloading assets.epk...");
+					var assetsEPK;
+					try {
+						assetsEPK = new Uint8Array(await fetch("assets.epk?v=2.0.4").then(resp => resp.arrayBuffer()));
+					}catch(ex) {
+						alert("Could not download assets.epk!");
+						console.error("Could not download assets.epk!");
+						console.error(ex);
+						return;
+					}
+					console.log("Downloaded " + assetsEPK.length + " byte file");
+					
+					const relayId = Math.floor(Math.random() * 3);
+					const eaglercraftXOpts = {
+						demoMode: false,
+						localesURI: "lang/",
+						worldsDB: "worlds",
+						servers: [
+							{ addr: "wss://mc.voidsent.net", name: "Local test server" }
+						],
+						relays: [
+							{ addr: "wss://relay.deev.is/", comment: "lax1dude relay #1", primary: relayId === 0 },
+							{ addr: "wss://relay.lax1dude.net/", comment: "lax1dude relay #2", primary: relayId === 1 },
+							{ addr: "wss://relay.shhnowisnottheti.me/", comment: "ayunami relay #1", primary: relayId === 2 }
+						]
+					};
+					// EaglerBoost 性能增强 Mod：注入优化选项与设置钩子（异步写入 localStorage，必须等待）
+					if(typeof window.__eaglerBoostApply === "function") {
+						await window.__eaglerBoostApply(eaglercraftXOpts);
+					}
+					// Ruian 首次启动设置：必须在 EaglerBoost 写入之后调用，避免被其覆盖
+					if(typeof window.__eaglerPresetApply === "function") {
+						await window.__eaglerPresetApply();
+					}
+					// Ruian Mod 屏蔽：必须在 preset 写入之后调用，保证不被覆盖
+					if(typeof window.__eaglerModFilterApply === "function") {
+						await window.__eaglerModFilterApply();
+					}
+					
+					window.__eaglercraftXLoaderContext = {
+						getEaglercraftXOpts: function() {
+							return eaglercraftXOpts;
+						},
+						getEagRuntimeJSURL: function() {
+							return "eagruntime.js?v=2.0.3";
+						},
+						getClassesWASMURL: function() {
+							return "classes.wasm?v=2.0.3";
+						},
+						getClassesDeobfWASMURL: function() {
+							return "classes.wasm-deobfuscator.wasm?v=2.0.3";
+						},
+						getClassesTEADBGURL: function() {
+							return "classes.wasm.teadbg?v=2.0.3";
+						},
+						getEPKFiles: function() {
+							return [{
+								name: "assets.epk",
+								path: "",
+								data: assetsEPK
+							}];
+						},
+						getRootElement: function() {
+							return document.body;
+						},
+						getMainArgs: function() {
+							return [];
+						},
+						getImageURL: function(idx) {
+							switch(idx) {
+							case 0:
+								return "splash.png";
+							case 1:
+								return "pressAnyKey.png";
+							case 2:
+								return "crashLogo.png";
+							case 3:
+								return "favicon.png";
+							default:
+								return null;
+							}
+						},
+						runMain: function(fn) {
+							setTimeout(fn, 10);
+						}
+					};
+					var q = window.location.search;
+					if((typeof q === "string") && q[0] === "?" && (typeof URLSearchParams !== "undefined")) {
+						q = new URLSearchParams(q);
+						var s = q.get("server");
+						if(s) eaglercraftXOpts.joinServer = s;
+					}
+					
+					const scriptElement = document.createElement("script");
+					scriptElement.type = "text/javascript";
+					scriptElement.src = "eagruntime.js?v=2.0.3";
+					document.head.appendChild(scriptElement);
+				}
+			});
+		</script>
+	</head>
+	<body style="margin:0px;width:100%;height:100%;overflow:hidden;background-color:black;" id="game_frame"></body>
+</html>

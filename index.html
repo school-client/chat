@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0f1117" />
 <meta name="color-scheme" content="dark" />
 <title>Fast Chat · Live chat</title>
-<link rel="stylesheet" href="assets/style.css?v=8" />
+<link rel="stylesheet" href="assets/style.css?v=9" />
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1492814364724558" crossorigin="anonymous"></script>
 </head>
 <body>
@@ -76,6 +76,13 @@
 
     <nav class="rooms" id="roomList"></nav>
 
+    <div class="room-head games-head">
+      <span data-i18n="games.label">GAMES</span>
+      <button class="icon-btn" id="gamesFullBtn" type="button" data-i18n-title="hint.games.full" title="Open the game shelf full screen">⤢</button>
+    </div>
+
+    <div class="games" id="gameList"></div>
+
     <div class="conn" id="connText" data-i18n="status.connecting">Connecting…</div>
   </aside>
 
@@ -87,6 +94,7 @@
         <span id="roomMeta">—</span>
       </div>
       <span class="typing" id="typing"></span>
+      <button class="icon-btn only-mobile" id="gamesBtn" type="button" data-i18n-title="hint.games" title="Games">🎮</button>
       <button class="icon-btn" id="settingsBtn" type="button" data-i18n-title="hint.settings" title="Settings">⚙</button>
       <button class="icon-btn" id="notifyBtn" type="button" data-i18n-title="hint.notify" title="New-message alerts">🔔</button>
       <button class="icon-btn" id="shareBtn" type="button" data-i18n-title="hint.share" title="Copy invite link">⤴</button>
@@ -124,6 +132,22 @@
   <div class="toast" id="toast" hidden></div>
 </div>
 
+<!-- Games shelf — plays bundled builds without leaving the chat -->
+<div class="game-shell" id="gameShell" hidden>
+  <div class="game-bar">
+    <span class="game-bar-ico" id="gameIco">🎮</span>
+    <div class="game-bar-text">
+      <strong id="gameTitle">Games</strong>
+      <small id="gameSub">Pick a build from the left panel</small>
+    </div>
+    <span class="spacer"></span>
+    <button class="icon-btn" id="gameReload" type="button" data-i18n-title="hint.game.reload" title="Reload">⟳</button>
+    <button class="icon-btn" id="gameExternal" type="button" data-i18n-title="hint.game.external" title="Open in a new tab">↗</button>
+    <button class="icon-btn" id="gameClose" type="button" data-i18n-title="hint.game.close" title="Close">✕</button>
+  </div>
+  <iframe id="gameFrame" title="Game" allow="fullscreen; gamepad; autoplay; clipboard-write" allowfullscreen></iframe>
+</div>
+
 <!-- Settings (shared by the sign-in screen and the chat) -->
 <div class="modal" id="settingsModal" hidden>
   <div class="modal-card">
@@ -142,5 +166,6 @@
 
 <script type="module" src="assets/app.js?v=12"></script>
 <script type="module" src="assets/prune.js?v=2"></script>
+<script type="module" src="assets/games.js?v=1"></script>
 </body>
 </html>

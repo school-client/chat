@@ -124,6 +124,14 @@ const DICT = {
   'hint.settings': ['Settings', '设置'],
   'lang.label': ['中文', 'EN'],
   'lang.title': ['切换到中文', 'Switch to English'],
+
+  /* games shelf */
+  'games.label': ['GAMES', '游戏'],
+  'hint.games': ['Games', '游戏'],
+  'hint.games.full': ['Open the game shelf full screen', '全屏打开游戏'],
+  'hint.game.reload': ['Reload', '重新加载'],
+  'hint.game.external': ['Open in a new tab', '新标签页打开'],
+  'hint.game.close': ['Close', '关闭'],
 };
 
 let current = 'en';
