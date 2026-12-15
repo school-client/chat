@@ -1,0 +1,20 @@
+{
+  "objects": {
+    "pack.mcmeta": {
+      "hash": "ff133c6c2f6bd1fa914ba4c4fee72a62d4780feb",
+      "size": 233
+    },
+    "minecraft/lang/zh_cn.json": {
+      "hash": "40c76da1f179c3dce9603c75bc314a70c7e933b4",
+      "size": 517110
+    },
+    "minecraft/resourcepacks/ruian-merged.zip": {
+      "hash": "5719a6469e47a20645d6372a51799cd925532b85",
+      "size": 748932
+    },
+    "minecraft/resourcepacks/ruian-crystal.zip": {
+      "hash": "ea3215bbb9ca93ecd40cb2272d78de888d00f5ae",
+      "size": 9231
+    }
+  }
+}

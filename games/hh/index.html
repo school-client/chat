@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ruian Client</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #0c131b; color: #dde6ee; font: 14px system-ui, sans-serif; }
+    #incari-canvas { display: block; width: 100vw; height: 100vh; outline: none; }
+    #ruian-loader { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 12px;
+      background: radial-gradient(ellipse at 50% 35%, #223a4f 0%, #16283a 45%, #0c131b 100%); }
+    #ruian-loader[hidden] { display: none; }
+    #ruian-mark { display: block; width: min(300px, 58vw); height: auto; margin: 0 0 14px;
+      filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.45)); }
+    #ruian-track { width: min(420px, 80vw); height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.18);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
+    #ruian-bar { position: relative; width: 0; min-width: 4px; height: 100%; border-radius: 2px; background: #a9dcff;
+      box-shadow: 0 0 8px rgba(169, 220, 255, 0.6); transition: width 120ms linear; }
+    #ruian-bar::after { content: ""; position: absolute; right: -6px; top: -4px; width: 12px; height: 12px; border-radius: 50%;
+      background: radial-gradient(#fff 0 30%, rgba(169, 220, 255, 0.9) 45%, rgba(169, 220, 255, 0) 70%); }
+    #ruian-bar.indeterminate { animation: ruian-pulse 1.2s ease-in-out infinite; }
+    #ruian-loader.failed #ruian-bar { background: #e5534b; box-shadow: none; animation: none; }
+    #ruian-loader.failed #ruian-bar::after { display: none; }
+    #ruian-status { font-size: 15px; color: #fff; text-shadow: 0 1px 6px rgba(12, 19, 27, 0.6); }
+    #ruian-detail { min-height: 1.4em; max-width: min(560px, 90vw); text-align: center; opacity: 0.8;
+      text-shadow: 0 1px 6px rgba(12, 19, 27, 0.6); }
+    #ruian-track[hidden] { display: none; }
+    @keyframes ruian-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+  </style>
+</head>
+<body>
+  <canvas id="incari-canvas"></canvas>
+  <div id="ruian-loader" role="status" aria-live="polite">
+    <img id="ruian-mark" src="ruian-logo.svg" alt="Ruian Client">
+    <div id="ruian-track"><div id="ruian-bar"></div></div>
+    <div id="ruian-status">加载中</div>
+    <div id="ruian-detail"></div>
+  </div>
+  <noscript>游戏需要启用 JavaScript。</noscript>
+  <script src="ruian-patch.js?v=zh14"></script>
+  <script src="ruian-aim.js?v=3"></script>
+  <script src="ruian-autoclick.js?v=4"></script>
+  <script src="ruian-shiftdrag.js?v=3"></script>
+  <script src="ruian-packs.js?v=3"></script>
+  <script src="ruian-lock.js?v=2"></script>
+  <script src="ruian-recipes.js?v=1"></script>
+  <script type="module" src="boot.js?v=zh7"></script>
+</body>
+</html>

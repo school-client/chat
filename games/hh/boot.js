@@ -1,0 +1,383 @@
+/**
+ * The host page's loader: checks the browser, reads the build manifest, streams the Fast build with
+ * a progress bar, registers the service worker that caches it, and starts the game. The game then
+ * reports its start-up steps through `window.incariLoader` until its first frame, when the loading
+ * screen goes.
+ *
+ * Ruian runs the Fast build only: no build choice, no Compatible fallback.
+ *
+ * Loaded by `index.html` as a module; `:app-web:pageScripts` strips the types.
+ */
+import { detectFeatures } from "./features.js";
+import { createJspiImports, supportsJspi } from "./jspi.js";
+import {
+  createAsyncImports,
+  createPageAsyncImports,
+  createPageTimer,
+  pageWakeupScope,
+  startTimerWorker,
+                 
+} from "./wakeups.js";
+import {
+  countingResponse,
+  DEFAULT_MANIFEST,
+  formatBytes,
+  missingWasmGc,
+  missingWebgl2,
+  parseManifest,
+  sizeOf,
+  versioned,
+                 
+                     
+                   
+                  
+} from "./loader.js";
+
+/** What the game's code calls while it starts (`ruian.app.web.LoaderPage`, platform-web's first frame). */
+                              
+                                              
+                             
+                                                                     
+               
+ 
+
+/** TeaVM's WebAssembly GC loader, which `ruian.wasm-runtime.js` defines. */
+                        
+           
+         
+                  
+                
+                                                                                           
+                                                                    
+        
+                                                                                            
+    
+ 
+
+                        
+                             
+                                                                           
+                 
+               
+                 
+                     
+                        
+                                                                  
+                                                                                               
+                                                                 
+    
+                       
+     
+                                                                                                
+                                                   
+     
+                          
+     
+                                                                                                   
+                                                                                          
+     
+                                              
+                                                                                                 
+                                                            
+ 
+
+const page = window                                    ;
+const options = new URLSearchParams(location.search);
+/** What page-relative URLs resolve against: the single-file page's folder, whose own URL may have none. */
+const pageUrl = page.incariFiles?.base ?? location.href;
+
+const screen = element("ruian-loader");
+const track = element("ruian-track");
+const bar = element("ruian-bar");
+const statusLine = element("ruian-status");
+const detailLine = element("ruian-detail");
+
+function element(id        )              {
+  const found = document.getElementById(id);
+  if (found === null) {
+    throw new Error(`index.html has no #${id}`);
+  }
+  return found;
+}
+
+function show(status        , detail = "")       {
+  statusLine.textContent = status;
+  detailLine.textContent = detail;
+}
+
+/** The bar's fill, 0 to 1; null for a step that can't say how far it is (the bar pulses). */
+function progress(fraction               )       {
+  bar.classList.toggle("indeterminate", fraction === null);
+  bar.style.width = fraction === null ? "100%" : `${String(Math.round(fraction * 1000) / 10)}%`;
+}
+
+let failed = false;
+
+/** Stops with a message the player can act on. tools/webbuild's checks watch for the console line. */
+function fail(error         )       {
+  if (failed) {
+    return;
+  }
+  failed = true;
+  const text = error instanceof Error ? error.message : String(error);
+  screen.classList.add("failed");
+  screen.hidden = false;
+  progress(1);
+  show("游戏无法启动", text);
+  // One line, so log readers that split on newlines still get the whole stack.
+  const stack = error instanceof Error && error.stack !== undefined ? error.stack : text;
+  console.error("[Ruian] Crashed: " + stack.replace(/\n\s*/g, " | "));
+}
+
+async function readManifest()                         {
+  let response          ;
+  try {
+    response = await fetch("build.json", { cache: "no-cache" });
+  } catch {
+    return DEFAULT_MANIFEST;
+  }
+  // An experiment's build (a probe) has no manifest: TeaVM's development output.
+  return response.ok ? parseManifest(await response.json()) : DEFAULT_MANIFEST;
+}
+
+/**
+ * Registers the service worker and waits a moment for it to take the page over, so this visit's
+ * download already goes through its cache. `?sw=off` skips it (and unregisters it) for development.
+ */
+async function registerWorker(manifest               )                {
+  const workers = navigator.serviceWorker                                      ;
+  // The single-file page holds every file itself, and a page opened from the disk can't have one.
+  if (workers === undefined || page.incariFiles !== undefined) {
+    return;
+  }
+  if (options.get("sw") === "off") {
+    for (const registration of await workers.getRegistrations()) {
+      await registration.unregister();
+    }
+    return;
+  }
+  try {
+    await workers.register("sw.js", { type: "module", scope: "./" });
+    await Promise.race([workers.ready, new Promise((resolve) => setTimeout(resolve, 3000))]);
+    if (workers.controller !== null && manifest.files.length > 0) {
+      workers.controller.postMessage({ type: "build", keep: manifest.files.map((f) => versioned(manifest, f.path)) });
+    }
+  } catch (error) {
+    // Older browsers have no module workers: the game runs, uncached.
+    console.warn("[Ruian] No service worker, so nothing is cached between visits: " + String(error));
+  }
+}
+
+function loadScript(src        )                {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    // A script element fetches without `fetch`, so the single-file page's shim can't answer it.
+    script.src = page.incariFiles?.url(src) ?? src;
+    script.onload = () => {
+      resolve();
+    };
+    script.onerror = () => {
+      reject(new Error(`Couldn't load ${src}`));
+    };
+    document.head.append(script);
+  });
+}
+
+/** Whether the service worker's cache already holds `url` (false where there's no cache to ask). */
+async function cachedByWorker(url        )                   {
+  try {
+    return (await caches.match(url)) !== undefined;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Downloads `url` through `fetch` with a progress bar. TeaVM's loader fetches the module itself, so
+ * the page's `fetch` is wrapped for that one URL while it does: the response it gets counts its
+ * bytes and still compiles as it streams.
+ *
+ * Not when the service worker already has the file: nothing downloads, and the wrapper would copy
+ * every chunk through JavaScript on the page's thread (a quarter of a second for the development
+ * build on the desktop) and hand the browser a made-up response its compiled-code cache can't
+ * recognise.
+ */
+async function withDownloadProgress   (url        , total        , label        , work                  )             {
+  const absolute = new URL(url, pageUrl).href;
+  if (await cachedByWorker(absolute)) {
+    progress(null);
+    show("正在启动游戏", "来自本机缓存");
+    return work();
+  }
+  const original = window.fetch.bind(window);
+  window.fetch = async (input                   , init              )                    => {
+    const target = input instanceof Request ? input.url : new URL(String(input), pageUrl).href;
+    const response = await original(input, init);
+    if (target !== absolute) {
+      return response;
+    }
+    return countingResponse(response, (received) => {
+      progress(total > 0 ? Math.min(received / total, 1) : null);
+      show(label, total > 0 ? `${formatBytes(received)} / ${formatBytes(total)}` : formatBytes(received));
+      if (total > 0 && received >= total) {
+        progress(null);
+        show("正在编译游戏", "");
+      }
+    });
+  };
+  try {
+    return await work();
+  } finally {
+    window.fetch = original;
+  }
+}
+
+async function startBuild(manifest               , target            )                {
+  show("加载中", "");
+  await loadScript(versioned(manifest, target.runtime));
+  const runtime = page.TeaVM;
+  if (runtime === undefined) {
+    throw new Error(`${target.runtime} didn't define TeaVM's loader`);
+  }
+  const moduleUrl = versioned(manifest, target.module);
+  const debug =
+    target.deobfuscator !== undefined && target.debugInfo !== undefined
+      ? {
+          enabled: true,
+          path: versioned(manifest, target.deobfuscator),
+          externalInfoPath: versioned(manifest, target.debugInfo),
+        }
+      : { enabled: false };
+  // The build suspends through JSPI (jspi.ts): given wherever the browser has it.
+  const jspi = supportsJspi() ? createJspiImports(fail) : null;
+  // A hidden page's own timers are held to a wake-up a second, then a minute (Chrome, after five
+  // minutes hidden and silent): too few to answer a server's keep-alives. While hidden, the game's
+  // threads wake through a channel and a worker's timer instead (wakeups.ts); `?wakeups=timers`
+  // keeps TeaVM's own timers throughout.
+  const timerWorker = options.get("wakeups") === "timers" ? null : startTimerWorker();
+  const pageTimer = timerWorker === null ? null : createPageTimer(timerWorker);
+  if (pageTimer !== null) {
+    page.incariTimer = pageTimer;
+  }
+  if (page.incariBuild !== undefined) {
+    page.incariBuild.program = { runtime: versioned(manifest, target.runtime), module: moduleUrl, jspi: jspi !== null };
+  }
+  const teavm = await withDownloadProgress(moduleUrl, sizeOf(manifest, target.module), "正在下载游戏", () =>
+    runtime.wasmGC.load(moduleUrl, {
+      stackDeobfuscator: debug,
+      installImports: (imports) => {
+        if (jspi !== null) {
+          imports.teavmJspi = jspi.module;
+        }
+        // Threads woken without the browser's 4 ms timer clamp (wakeups.ts), as in singleplayer's
+        // worker; on the page always only when asked, until the page's frames are measured with
+        // it, and otherwise only while the page is hidden.
+        if (options.get("wakeups") === "channel") {
+          imports.teavmAsync = createAsyncImports();
+        } else if (pageTimer !== null) {
+          const pageImports = createPageAsyncImports(pageWakeupScope(pageTimer));
+          imports.teavmAsync = pageImports;
+          // A server message's connection thread runs as the message comes (ADR 0075);
+          // `?netwake=timers` leaves it to TeaVM's timer, which play delays ~35 ms.
+          if (options.get("netwake") !== "timers") {
+            page.incariRunWoken = page.ruianRunWoken = (wake) => {
+              pageImports.runWoken(wake);
+            };
+          }
+        }
+      },
+    }),
+  );
+  if (jspi !== null) {
+    jspi.attach(teavm.instance.exports);
+    // The engine never frees a waiting fiber's stack: a page going away ends them all, or the
+    // whole game stays in the tab's memory through the next load (jspi.ts). That includes a page
+    // the back/forward cache keeps, whose game can't run again: it reloads if it comes back.
+    window.addEventListener("pagehide", (event) => {
+      console.log(
+        `[Ruian] Loader: page hidden${event.persisted ? " into the back/forward cache" : ""}; ending its threads`,
+      );
+      jspi.terminate();
+    });
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted) {
+        location.reload();
+      }
+    });
+  }
+  show("正在启动", "");
+  // main() returns at the game's first suspension; the rest runs from the page's event loop.
+  teavm.exports.main([]);
+}
+
+async function boot()                {
+  // The game's stacks run deep; JavaScript keeps 10 frames of a trace by default.
+  Error.stackTraceLimit = 1000;
+  // An error that escapes Java (a JavaScript exception in the runtime) ends the game. main()
+  // returns at the first suspension, so later ones only reach the window's handlers.
+  // Not one from a browser extension's script, which isn't the game's to end.
+  window.addEventListener("error", (event) => {
+    if (/^(chrome|moz|safari(-web)?)-extension:/.test(event.filename)) {
+      console.warn(`[Ruian] Ignored an extension's error: ${event.message}`);
+      return;
+    }
+    fail(event.error ?? event.message);
+  });
+  window.addEventListener("unhandledrejection", (event) => {
+    fail(event.reason);
+  });
+  page.incariLoader = {
+    status: (text) => {
+      if (!failed) {
+        progress(null);
+        show(text, "");
+      }
+    },
+    done: () => {
+      if (!failed) {
+        screen.hidden = true;
+      }
+    },
+  };
+
+  show("正在检查浏览器");
+  progress(null);
+  const features = await detectFeatures();
+  const manifest = await readManifest();
+  // No build choice: Ruian ships the Fast build alone, so a browser that can't run it is told why.
+  const missing = missingWebgl2(features) ?? missingWasmGc(features);
+  if (missing !== null) {
+    throw new Error(missing);
+  }
+  const target = manifest.fast;
+  if (target === undefined) {
+    throw new Error("这份游戏里没有内置游戏内核，请重新下载完整版。");
+  }
+  if (!features.jspi) {
+    throw new Error("Ruian 需要较新的浏览器：Chrome 或 Edge 137、Firefox 153 及以上版本。");
+  }
+  page.incariBuild = {
+    id: manifest.id,
+    game: manifest.game,
+    release: manifest.release,
+    pack: manifest.pack === undefined ? null : versioned(manifest, manifest.pack),
+    // The workers' programs, by the versioned URLs their loaders fetch them from.
+    programs: Object.fromEntries(
+      Object.entries(manifest.programs ?? {}).map(([name, program]) => [
+        name,
+        { runtime: versioned(manifest, program.runtime), module: versioned(manifest, program.module) },
+      ]),
+    ),
+  };
+  console.log(
+    `[Ruian] Loader: build ${manifest.id.slice(0, 12)} (${manifest.release ? "release" : "development"}), running Fast; JSPI ${
+      features.jspi ? "yes" : "no"
+    }, cross-origin isolated ${features.crossOriginIsolated ? "yes" : "no"}`,
+  );
+  await registerWorker(manifest);
+  const started = performance.now();
+  await startBuild(manifest, target);
+  console.log(`[Ruian] Loader: build loaded and started in ${String(Math.round(performance.now() - started))} ms`);
+}
+
+boot().catch(fail);

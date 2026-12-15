@@ -12,6 +12,13 @@ const SHELF = [
     icon: '🎮',
     src: 'games/ruian/index.html',
   },
+  {
+    id: 'hh',
+    name: 'Ruian Client 26.3',
+    sub: 'Incari build · WebGL2',
+    icon: '🧱',
+    src: 'games/hh/index.html',
+  },
 ];
 
 const hosts = [
