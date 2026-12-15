@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0f1117" />
 <meta name="color-scheme" content="dark" />
 <title>Fast Chat · Live chat</title>
-<link rel="stylesheet" href="assets/style.css?v=10" />
+<link rel="stylesheet" href="assets/style.css?v=11" />
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1492814364724558" crossorigin="anonymous"></script>
 </head>
 <body>
@@ -20,6 +20,12 @@
 
 <!-- Sign in / sign up -->
 <section class="auth" id="authView" hidden>
+  <aside class="auth-rail" id="authRail">
+    <div class="rail-head" data-i18n="games.label">GAMES</div>
+    <div class="games" id="gameListRail"></div>
+    <p class="rail-note" data-i18n="games.rail.note">Play without an account.</p>
+  </aside>
+
   <form class="auth-card" id="authForm" novalidate>
     <div class="auth-logo">
       <span class="logo-dot"></span>
@@ -175,6 +181,6 @@
 
 <script type="module" src="assets/app.js?v=12"></script>
 <script type="module" src="assets/prune.js?v=2"></script>
-<script type="module" src="assets/games.js?v=1"></script>
+<script type="module" src="assets/games.js?v=2"></script>
 </body>
 </html>

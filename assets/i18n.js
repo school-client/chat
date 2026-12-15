@@ -130,6 +130,7 @@ const DICT = {
   'games.label.short': ['Games', '游戏'],
   'games.cta': ['Play Ruian Client', '直接玩 Ruian Client'],
   'games.cta.sub': ['Eaglercraft · no sign-in needed', 'Eaglercraft · 不用登录'],
+  'games.rail.note': ['Play without an account.', '不用注册账号也能玩。'],
   'hint.games': ['Games', '游戏'],
   'hint.games.full': ['Open the game shelf full screen', '全屏打开游戏'],
   'hint.game.reload': ['Reload', '重新加载'],

@@ -84,7 +84,20 @@ a:hover{text-decoration:underline}
 .setup p{margin:0;color:#c8d3e2;font-size:14px;line-height:1.7}
 
 /* ---------- auth ---------- */
-.auth{min-height:100dvh;display:grid;place-items:center;padding:32px 18px}
+.auth{min-height:100dvh;display:flex;align-items:center;justify-content:center;gap:26px;padding:32px 18px}
+
+/* games rail on the sign-in screen — no account needed to play */
+.auth-rail{
+  width:252px;flex:none;
+  background:linear-gradient(180deg,rgba(21,29,39,.92),rgba(14,20,28,.92));
+  border:1px solid var(--line);border-radius:20px;padding:14px 12px 12px;
+  box-shadow:var(--shadow-md);
+  animation:popIn .28s var(--ease) both;
+}
+.rail-head{padding:2px 8px 10px;font-size:10.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#6d7b8d}
+.auth-rail .games{padding:0;max-height:none;overflow:visible}
+.rail-note{margin:10px 8px 2px;font-size:11px;color:#63717f}
+@media (max-width:1040px){.auth-rail{display:none}}
 .auth-card{
   width:100%;max-width:404px;margin:0;
   background:linear-gradient(180deg,#151d27,#101720 65%,#0e141c);
