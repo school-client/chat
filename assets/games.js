@@ -1,7 +1,8 @@
 /**
- * Games shelf — two panes in the left rail: Chat (rooms) and Games (cards).
- * Each card carries a language switch (English first, 中文 second); the choice is
- * passed to the game as ?lang=en|zh. Nothing here needs an account.
+ * Games shelf — account on top, a slim rail with two tabs (Chat / Games), and a
+ * content area on the right. Chat shows the room list, Games shows the cards.
+ * Every card keeps its own language (localStorage: ruian.lang.<id>) and has its
+ * own Launch button; the choice is handed to the game as ?lang=en|zh.
  */
 
 const SHELF = [
@@ -21,10 +22,9 @@ const SHELF = [
   },
 ];
 
-const LANG_KEY = 'ruian.lang';
 const hosts = [
-  document.getElementById('gameList'), // chat sidebar → Games pane
-  document.getElementById('gameListRail'), // sign-in rail
+  document.getElementById('gameList'), // main games area
+  document.getElementById('gameListRail'), // sign-in rail (compact)
 ];
 
 const shellEl = document.getElementById('gameShell');
@@ -35,22 +35,34 @@ const icoEl = document.getElementById('gameIco');
 
 let active = null;
 
-function getLang() {
+/* Language is stored per game so switching one card never touches the other. */
+function langKey(id) {
+  return 'ruian.lang.' + id;
+}
+
+function getLang(id) {
   try {
-    return localStorage.getItem(LANG_KEY) === 'zh' ? 'zh' : 'en';
+    return localStorage.getItem(langKey(id)) === 'zh' ? 'zh' : 'en';
   } catch (e) {
     return 'en';
   }
 }
 
-function setLang(lang) {
+function setLang(id, lang) {
   try {
-    localStorage.setItem(LANG_KEY, lang === 'zh' ? 'zh' : 'en');
+    localStorage.setItem(langKey(id), lang === 'zh' ? 'zh' : 'en');
   } catch (e) {}
 }
 
 function gameUrl(game) {
-  return `${game.src}?lang=${getLang()}`;
+  return `${game.src}?lang=${getLang(game.id)}`;
+}
+
+function syncCardLang(card, game) {
+  const lang = getLang(game.id);
+  card.querySelectorAll('.lang-pill').forEach((el) => {
+    el.classList.toggle('is-on', el.dataset.lang === lang);
+  });
 }
 
 function buildCard(game) {
@@ -58,10 +70,9 @@ function buildCard(game) {
   card.className = 'game-card';
   card.dataset.game = game.id;
 
-  const head = document.createElement('button');
-  head.type = 'button';
+  const head = document.createElement('div');
   head.className = 'card-head';
-  head.title = `Play ${game.name}`;
+  head.title = game.name;
 
   const ico = document.createElement('span');
   ico.className = 'card-ico';
@@ -76,7 +87,6 @@ function buildCard(game) {
   text.append(name, sub);
 
   head.append(ico, text);
-  head.addEventListener('click', () => open(game));
 
   const row = document.createElement('div');
   row.className = 'lang-row';
@@ -92,8 +102,8 @@ function buildCard(game) {
     pill.textContent = opt.label;
     pill.addEventListener('click', (e) => {
       e.stopPropagation();
-      setLang(opt.id);
-      syncLang();
+      setLang(game.id, opt.id);
+      syncCardLang(card, game);
       if (active && active.id === game.id && !shellEl.hidden) {
         frameEl.src = gameUrl(game);
       }
@@ -101,15 +111,18 @@ function buildCard(game) {
     row.append(pill);
   });
 
-  card.append(head, row);
-  return card;
-}
-
-function syncLang() {
-  const lang = getLang();
-  document.querySelectorAll('.lang-pill').forEach((el) => {
-    el.classList.toggle('is-on', el.dataset.lang === lang);
+  const launch = document.createElement('button');
+  launch.type = 'button';
+  launch.className = 'card-launch';
+  launch.textContent = 'Launch';
+  launch.addEventListener('click', (e) => {
+    e.stopPropagation();
+    open(game);
   });
+
+  card.append(head, row, launch);
+  syncCardLang(card, game);
+  return card;
 }
 
 function render() {
@@ -118,7 +131,6 @@ function render() {
     host.textContent = '';
     SHELF.forEach((game) => host.append(buildCard(game)));
   });
-  syncLang();
 }
 
 function open(game) {
@@ -140,15 +152,22 @@ function close() {
   document.body.classList.remove('game-open');
 }
 
-/* ---- left rail: switch between the chat pane and the games pane ---- */
+/* ---- rail: switch the right-hand content area (rooms / games) ---- */
 function switchPanel(name) {
   document.querySelectorAll('.side-tab').forEach((tab) => {
     tab.classList.toggle('is-on', tab.dataset.panel === name);
   });
   const chat = document.getElementById('panelChat');
-  const games = document.getElementById('panelGames');
-  if (chat) chat.hidden = name !== 'chat';
-  if (games) games.hidden = name !== 'games';
+  const chatMain = document.getElementById('chatMain');
+  const gamesView = document.getElementById('gamesView');
+  const isGames = name === 'games';
+  if (chat) chat.hidden = isGames;
+  if (chatMain) chatMain.hidden = isGames;
+  if (gamesView) gamesView.hidden = !isGames;
+  if (isGames) {
+    document.getElementById('sidebar')?.classList.remove('open');
+    document.getElementById('scrim')?.classList.remove('show');
+  }
 }
 
 document.querySelectorAll('.side-tab').forEach((tab) => {
@@ -165,13 +184,12 @@ document.getElementById('gameExternal')?.addEventListener('click', () => {
   if (active) window.open(gameUrl(active), '_blank', 'noopener');
 });
 
-/* Mobile header button: open the drawer on the Games pane. */
-document.getElementById('gamesBtn')?.addEventListener('click', () => {
-  switchPanel('games');
-  const sidebar = document.getElementById('sidebar');
-  const scrim = document.getElementById('scrim');
-  sidebar?.classList.add('open');
-  scrim?.classList.add('show');
+/* Mobile header button: jump straight to the games content area. */
+document.getElementById('gamesBtn')?.addEventListener('click', () => switchPanel('games'));
+
+document.getElementById('gamesMenu')?.addEventListener('click', () => {
+  document.getElementById('sidebar')?.classList.add('open');
+  document.getElementById('scrim')?.classList.add('show');
 });
 
 document.getElementById('authGames')?.addEventListener('click', () => open(active || SHELF[0]));

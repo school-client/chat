@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0f1117" />
 <meta name="color-scheme" content="dark" />
 <title>Fast Chat · Live chat</title>
-<link rel="stylesheet" href="assets/style.css?v=12" />
+<link rel="stylesheet" href="assets/style.css?v=13" />
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1492814364724558" crossorigin="anonymous"></script>
 </head>
 <body>
@@ -73,42 +73,42 @@
   <div class="scrim" id="scrim"></div>
 
   <aside class="sidebar" id="sidebar">
-    <div class="side-switch">
-      <button class="side-tab is-on" type="button" data-panel="chat" data-i18n="side.chat">Chat</button>
-      <button class="side-tab" type="button" data-panel="games" data-i18n="side.games">Games</button>
+    <div class="me">
+      <span class="avatar" id="myAvatar">?</span>
+      <div class="me-text">
+        <strong id="myName">—</strong>
+        <span class="me-links">
+          <button class="link" id="editName" type="button" data-i18n="me.nickname">Nickname</button>
+          <button class="link" id="logoutBtn" type="button" data-i18n="me.signout">Sign out</button>
+        </span>
+      </div>
+      <span class="status-dot" id="statusDot" data-state="connecting" data-i18n-title="status.title" title="Connection status"></span>
     </div>
 
-    <div class="side-panel" id="panelChat">
-      <div class="me">
-        <span class="avatar" id="myAvatar">?</span>
-        <div class="me-text">
-          <strong id="myName">—</strong>
-          <span class="me-links">
-            <button class="link" id="editName" type="button" data-i18n="me.nickname">Nickname</button>
-            <button class="link" id="logoutBtn" type="button" data-i18n="me.signout">Sign out</button>
-          </span>
+    <div class="side-body">
+      <div class="side-tabs">
+        <button class="side-tab is-on" type="button" data-panel="chat">
+          <span class="tab-ico">💬</span>
+          <span class="tab-label" data-i18n="side.chat">Chat</span>
+        </button>
+        <button class="side-tab" type="button" data-panel="games">
+          <span class="tab-ico">🎮</span>
+          <span class="tab-label" data-i18n="side.games">Games</span>
+        </button>
+      </div>
+
+      <div class="side-panel" id="panelChat">
+        <div class="room-head">
+          <span data-i18n="rooms.label">ROOMS</span>
         </div>
-        <span class="status-dot" id="statusDot" data-state="connecting" data-i18n-title="status.title" title="Connection status"></span>
+        <nav class="rooms" id="roomList"></nav>
       </div>
-
-      <div class="room-head">
-        <span data-i18n="rooms.label">ROOMS</span>
-      </div>
-
-      <nav class="rooms" id="roomList"></nav>
-
-      <div class="conn" id="connText" data-i18n="status.connecting">Connecting…</div>
     </div>
 
-    <div class="side-panel" id="panelGames" hidden>
-      <div class="room-head">
-        <span data-i18n="games.label">GAMES</span>
-      </div>
-      <div class="game-cards" id="gameList"></div>
-    </div>
+    <div class="conn" id="connText" data-i18n="status.connecting">Connecting…</div>
   </aside>
 
-  <main class="chat">
+  <main class="chat" id="chatMain">
     <header class="chat-head">
       <button class="icon-btn only-mobile" id="openSidebar" type="button" data-i18n-title="hint.rooms" title="Rooms">☰</button>
       <div class="chat-title">
@@ -132,6 +132,17 @@
       <button class="send" id="sendBtn" type="submit" data-i18n="btn.send">Send</button>
     </form>
   </main>
+
+  <section class="games-view" id="gamesView" hidden>
+    <header class="games-view-head">
+      <button class="icon-btn only-mobile" id="gamesMenu" type="button" title="Rooms">☰</button>
+      <div>
+        <h2 data-i18n="games.label">GAMES</h2>
+        <p data-i18n="games.hint">Pick a build, choose its language, then hit Launch.</p>
+      </div>
+    </header>
+    <div class="game-grid" id="gameList"></div>
+  </section>
 
   <div class="toasts" id="toasts"></div>
 
@@ -188,6 +199,6 @@
 
 <script type="module" src="assets/app.js?v=12"></script>
 <script type="module" src="assets/prune.js?v=2"></script>
-<script type="module" src="assets/games.js?v=4"></script>
+<script type="module" src="assets/games.js?v=5"></script>
 </body>
 </html>
