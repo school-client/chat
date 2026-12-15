@@ -83,6 +83,11 @@ document.getElementById('gamesBtn')?.addEventListener('click', () => {
   open(active || SHELF[0]);
 });
 
+/* Also reachable before signing in, from the auth card. */
+document.getElementById('authGames')?.addEventListener('click', () => {
+  open(active || SHELF[0]);
+});
+
 document.getElementById('gamesFullBtn')?.addEventListener('click', () => {
   open(active || SHELF[0]);
 });

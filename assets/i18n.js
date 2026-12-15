@@ -127,6 +127,7 @@ const DICT = {
 
   /* games shelf */
   'games.label': ['GAMES', '游戏'],
+  'games.label.short': ['Games', '游戏'],
   'hint.games': ['Games', '游戏'],
   'hint.games.full': ['Open the game shelf full screen', '全屏打开游戏'],
   'hint.game.reload': ['Reload', '重新加载'],
