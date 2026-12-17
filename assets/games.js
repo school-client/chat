@@ -5,19 +5,26 @@
  * own Launch button; the choice is handed to the game as ?lang=en|zh.
  */
 
+/* Icon set — line SVGs keep the cards crisp on every screen. */
+const ICON_GAMEPAD = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.2 8h9.6a4.4 4.4 0 0 1 4.2 5.7l-.7 2.3a2.5 2.5 0 0 1-4.4 1L14.2 15H9.8L8.1 17a2.5 2.5 0 0 1-4.4-1l-.7-2.3A4.4 4.4 0 0 1 7.2 8Z"/><path d="M8.4 11.1v2M7.4 12.1h2"/><circle cx="15.4" cy="11.4" r=".95" fill="currentColor" stroke="none"/><circle cx="17.4" cy="13.2" r=".95" fill="currentColor" stroke="none"/></svg>';
+const ICON_CUBE = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4 19.6 7.4v9.2L12 20.6 4.4 16.6V7.4L12 3.4Z"/><path d="M4.4 7.4 12 11.4l7.6-4M12 11.4v9.2"/></svg>';
+const ICON_PLANE = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 10.5 13.5M21 3l-6.4 18-4.1-7.5L3 9.4 21 3Z"/></svg>';
+
 const SHELF = [
   {
     id: 'ruian',
     name: 'Ruian Client',
     sub: 'Eaglercraft · WASM · Beta 2.0.1',
-    icon: '🎮',
+    icon: ICON_GAMEPAD,
+    hue: 'violet',
     src: 'games/ruian/index.html',
   },
   {
     id: 'hh',
     name: 'Ruian Client 26.3',
     sub: 'Incari build · WebGL2',
-    icon: '🧱',
+    icon: ICON_CUBE,
+    hue: 'amber',
     src: 'games/hh/index.html',
   },
 ];
@@ -69,6 +76,7 @@ function buildCard(game) {
   const card = document.createElement('div');
   card.className = 'game-card';
   card.dataset.game = game.id;
+  card.dataset.hue = game.hue || 'violet';
 
   const head = document.createElement('div');
   head.className = 'card-head';
@@ -76,7 +84,7 @@ function buildCard(game) {
 
   const ico = document.createElement('span');
   ico.className = 'card-ico';
-  ico.textContent = game.icon;
+  ico.innerHTML = game.icon;
 
   const text = document.createElement('span');
   text.className = 'card-text';
@@ -137,7 +145,7 @@ function open(game) {
   active = game;
   titleEl.textContent = game.name;
   subEl.textContent = game.sub;
-  icoEl.textContent = game.icon;
+  icoEl.innerHTML = game.icon;
   frameEl.src = gameUrl(game);
   shellEl.hidden = false;
   document.body.classList.add('game-open');
