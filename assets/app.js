@@ -30,7 +30,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 
 import { firebaseConfig } from './firebase-config.js';
-import { t, initLang, getLang, setLang, applyI18n } from './i18n.js?v=7';
+import { t, initLang, getLang, setLang, applyI18n } from './i18n.js?v=8';
 import { ROOMS } from './rooms.js';
 
 const configured = firebaseConfig && firebaseConfig.databaseURL && firebaseConfig.apiKey;
@@ -67,6 +67,12 @@ const state = {
   unread: 0,
   unsubRooms: null,
   unsubPresenceAll: null,
+  newMarker: 0,
+  draftTimer: null,
+  palIndex: 0,
+  palItems: [],
+  recentEmoji: [],
+  mentioned: false,
 };
 
 const MAX_CHARS = 1000;
@@ -97,6 +103,8 @@ function cacheEls() {
     'homeGamesBtn', 'statRooms', 'statOnline', 'statMsgs', 'statGames', 'homeRooms',
     'homeAllRooms', 'recentList', 'searchBtn', 'searchBar', 'searchInput', 'searchCount',
     'searchClose', 'newPill', 'emojiBtn', 'emojiPop',
+    'palette', 'paletteInput', 'paletteList', 'paletteBtn', 'homePaletteBtn',
+    'dropZone', 'soundBtn', 'notifySwitch', 'chatMain',
   ].forEach((id) => { els[id] = $(id); });
 }
 
@@ -184,6 +192,132 @@ function roomLabel(id) {
   return getLang() === 'zh' && r.zh ? r.zh : r.name;
 }
 
+/* ---------- read markers (per room, local) ---------- */
+
+function seenKey(id) { return 'fastchat.seen.' + id; }
+
+function seenAt(id) {
+  try { return Number(localStorage.getItem(seenKey(id))) || 0; } catch (e) { return 0; }
+}
+
+const seenWrites = {};
+
+function markSeen(id, force) {
+  if (!id) return;
+  const now = Date.now();
+  if (!force && seenWrites[id] && now - seenWrites[id] < 1500) return;
+  seenWrites[id] = now;
+  try { localStorage.setItem(seenKey(id), String(now)); } catch (e) { /* ignore */ }
+}
+
+/** Rooms with something new since the last visit. */
+function roomHasUnread(id) {
+  if (!state.user || !state.roomsMeta) return false;
+  if (id === state.roomId) return false;
+  const meta = state.roomsMeta[id] || {};
+  if (!meta.lastAt) return false;
+  if (meta.lastBy && meta.lastBy === myName()) return false;
+  return meta.lastAt > seenAt(id);
+}
+
+/* ---------- drafts (per room, local) ---------- */
+
+function draftKey(id) { return 'fastchat.draft.' + id; }
+
+function draftFor(id) {
+  try { return localStorage.getItem(draftKey(id)) || ''; } catch (e) { return ''; }
+}
+
+function saveDraft() {
+  if (!state.roomId) return;
+  clearTimeout(state.draftTimer);
+  const id = state.roomId;
+  const value = els.input.value;
+  state.draftTimer = setTimeout(() => {
+    try {
+      if (value.trim()) localStorage.setItem(draftKey(id), value);
+      else localStorage.removeItem(draftKey(id));
+    } catch (e) { /* ignore */ }
+  }, 260);
+}
+
+function clearDraft(id) {
+  clearTimeout(state.draftTimer);
+  try { localStorage.removeItem(draftKey(id)); } catch (e) { /* ignore */ }
+}
+
+/* ---------- notification sound ---------- */
+
+let audioCtx = null;
+
+function soundEnabled() {
+  try { return localStorage.getItem('fastchat.sound') !== 'off'; } catch (e) { return true; }
+}
+
+function blip() {
+  if (!soundEnabled()) return;
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const t0 = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(640, t0);
+    osc.frequency.exponentialRampToValueAtTime(920, t0 + 0.11);
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(0.11, t0 + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.26);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(t0);
+    osc.stop(t0 + 0.28);
+  } catch (e) { /* audio is a bonus, never fail the message */ }
+}
+
+/* ---------- chat transcript download ---------- */
+
+function exportChat() {
+  const all = Object.values(state.messages || {}).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  if (!all.length) { toast(t('toast.export.empty')); return; }
+  const locale = getLang() === 'zh' ? 'zh-CN' : 'en-US';
+  const lines = [
+    'Fast Chat — ' + roomLabel(state.roomId || ''),
+    new Date().toLocaleString(locale),
+    '',
+  ];
+  all.forEach((m) => {
+    const when = new Date(m.ts || Date.now()).toLocaleString(locale);
+    lines.push('[' + when + '] ' + (m.name || '?') + ': ' + (m.img ? '[image]' : (m.text || '')));
+  });
+  const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'fastchat-' + (state.roomId || 'chat') + '-' + new Date().toISOString().slice(0, 10) + '.txt';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  toast(t('toast.exported'));
+}
+
+/* ---------- @mentions ---------- */
+
+function mentionsMe(text) {
+  const me = myName();
+  if (!me || !text) return false;
+  return String(text).toLowerCase().indexOf('@' + me.toLowerCase()) >= 0;
+}
+
+function mentionize(html) {
+  return html.replace(/(^|[\s(])@([A-Za-z0-9_.\-\u4e00-\u9fa5]{1,16})/g, (m, pre, name) => (
+    pre + '<span class="mention">@' + name + '</span>'
+  ));
+}
+
 function toast(msg, ms = 2200) {
   clearTimeout(state.toastTimer);
   els.toast.textContent = msg;
@@ -261,6 +395,8 @@ function applyLangToUi() {
   renderTyping();
   renderHome();
   syncInputHint();
+  refreshSettings();
+  if (els.palette && !els.palette.hidden) renderPalette(els.paletteInput.value);
 }
 
 function onSetLang(lang) {
@@ -525,12 +661,13 @@ function renderHomeRooms() {
     const meta = state.roomsMeta[id] || {};
     const card = document.createElement('button');
     card.type = 'button';
-    card.className = 'room-card';
+    card.className = 'room-card' + (roomHasUnread(id) ? ' unread' : '');
     card.dataset.room = id;
     const when = meta.lastAt ? fmtTime(meta.lastAt) : '';
     card.innerHTML = `
       <span class="room-card-top">
         <strong>${escapeHtml(roomLabel(id))}</strong>
+        ${roomHasUnread(id) ? '<span class="unread-dot"></span>' : ''}
         <span class="room-dot"${presenceCount(id) ? '' : ' hidden'}></span>
       </span>
       <span class="room-card-preview">${escapeHtml(roomPreview(id))}</span>
@@ -546,13 +683,15 @@ function renderRecent() {
   ROOM_LIST.forEach((room) => {
     const id = room.id;
     const meta = state.roomsMeta[id] || {};
+    const unread = roomHasUnread(id);
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'room-item recent-item' + (id === state.roomId ? ' active' : '');
+    btn.className = 'room-item recent-item' + (id === state.roomId ? ' active' : '') + (unread ? ' unread' : '');
     btn.dataset.room = id;
     btn.innerHTML = `
       <span class="room-line">
         <span class="room-name">${escapeHtml(roomLabel(id))}</span>
+        ${unread ? '<span class="unread-dot"></span>' : ''}
         <span class="room-dot"${presenceCount(id) ? '' : ' hidden'}></span>
       </span>
       <span class="room-preview">${escapeHtml(roomPreview(id))}</span>`;
@@ -580,11 +719,13 @@ function renderRooms() {
     const id = room.id;
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'room-item' + (id === state.roomId ? ' active' : '');
+    const unread = roomHasUnread(id);
+    btn.className = 'room-item' + (id === state.roomId ? ' active' : '') + (unread ? ' unread' : '');
     btn.dataset.room = id;
     const count = presenceCount(id);
     btn.innerHTML = `
       <span class="room-name">${escapeHtml(roomLabel(id))}</span>
+      ${unread ? '<span class="unread-dot"></span>' : ''}
       <span class="room-dot" ${count ? '' : 'hidden'}></span>`;
     btn.addEventListener('click', () => joinRoom(id));
     els.roomList.appendChild(btn);
@@ -643,9 +784,10 @@ function bubbleHtml(msg, grouped) {
   const mine = msg.uid === (state.user && state.user.uid);
   const name = msg.name || t('msg.someone');
   const img = imageSrc(msg.img) || safeUrl(msg.img);
-  const text = linkify(highlight(escapeHtml(msg.text || '')));
+  const text = mentionize(linkify(highlight(escapeHtml(msg.text || ''))));
+  const pings = !mine && mentionsMe(msg.text);
   return `
-    <div class="msg ${mine ? 'mine' : ''}${grouped ? ' grouped' : ''}">
+    <div class="msg ${mine ? 'mine' : ''}${grouped ? ' grouped' : ''}${pings ? ' mentioned' : ''}">
       <span class="avatar" style="background:${avatarColor(name)}">${escapeHtml(initial(name))}</span>
       <div class="msg-body">
         <div class="msg-meta">
@@ -687,9 +829,18 @@ function paintMessages() {
   let lastDay = '';
   let prevUid = '';
   let prevTs = 0;
+  let markerDone = !!state.search || !state.newMarker;
 
   rows.forEach((m) => {
     const ts = m.ts || Date.now();
+    if (!markerDone && ts > state.newMarker) {
+      markerDone = true;
+      const div = document.createElement('div');
+      div.className = 'unread-divider';
+      div.textContent = t('divider.new');
+      els.messages.appendChild(div);
+      prevUid = '';
+    }
     const dk = dayKey(ts);
     if (dk !== lastDay) {
       lastDay = dk;
@@ -742,16 +893,22 @@ function joinRoom(roomId, opts) {
     remove(ref(db, `typing/${state.roomId}/${state.user.uid}`)).catch(() => {});
   }
 
+  if (state.roomId) markSeen(state.roomId);
+  state.newMarker = seenAt(roomId);
   state.roomId = roomId;
   state.messages = {};
   state.typing = {};
   state.search = '';
   state.unread = 0;
+  state.mentioned = false;
   if (els.searchBar) els.searchBar.hidden = true;
   if (els.searchInput) els.searchInput.value = '';
   showNewPill();
   try { localStorage.setItem('fastchat.room', roomId); } catch (e) { /* ignore */ }
   if (location.hash.slice(1) !== roomId) history.replaceState(null, '', '#' + roomId);
+
+  els.input.value = draftFor(roomId);
+  autoGrow();
 
   ensureRoom(roomId);
   renderRooms();
@@ -777,11 +934,16 @@ function joinRoom(roomId, opts) {
       const wasNear = nearBottom();
       onNewMessage();
       if (foreign) {
+        const pinged = mentionsMe(msg.text);
         if (!wasNear) {
           floatToast(msg.img ? t('preview.image') : msg.text, msg.name);
           state.unread += 1;
+          if (pinged) state.mentioned = true;
           showNewPill();
+        } else {
+          markSeen(roomId);
         }
+        if (!wasNear || document.visibilityState === 'hidden' || pinged) blip();
         notifySystem(msg);
       }
     }
@@ -801,6 +963,9 @@ function joinRoom(roomId, opts) {
   });
 
   touchPresence(roomId);
+  markSeen(roomId, true);
+  renderRooms();
+  renderRecent();
   renderHome();
   els.scrim.classList.remove('show');
   els.sidebar.classList.remove('open');
@@ -808,9 +973,180 @@ function joinRoom(roomId, opts) {
   if (go) setTimeout(() => els.input.focus(), 80);
 }
 
+/** Alt+↑ / Alt+↓ — hop between rooms in shelf order. */
+function stepRoom(delta) {
+  const ids = ROOM_LIST.map((r) => r.id);
+  if (!ids.length) return;
+  const at = ids.indexOf(state.roomId);
+  const next = ids[(at + delta + ids.length) % ids.length];
+  if (next && next !== state.roomId) joinRoom(next);
+}
+
 /** Switch the right-hand area: home | chat | games (owned by games.js). */
 function goPanel(name) {
   if (typeof window.setPanel === 'function') window.setPanel(name);
+}
+
+/* ---------- command palette ---------- */
+
+const PAL_ROOM_ICO = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.8 4 8.4 20M15.6 4l-1.4 16M4.6 9h15M3.8 15h15"/></svg>';
+const PAL_ICONS = {
+  search: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.6" cy="10.6" r="6.4"/><path d="M15.4 15.4 20 20"/></svg>',
+  share: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4l-7.6 7.6"/><path d="M18 14v4.4A1.6 1.6 0 0 1 16.4 20H5.6A1.6 1.6 0 0 1 4 18.4V7.6A1.6 1.6 0 0 1 5.6 6H10"/></svg>',
+  download: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11.4"/><path d="M7.6 11 12 15.4 16.4 11"/><path d="M4.6 17.4v1.4A1.6 1.6 0 0 0 6.2 20.4h11.6a1.6 1.6 0 0 0 1.6-1.6v-1.4"/></svg>',
+  sound: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5.4 6.8 9H4.4v6h2.4L11 18.6V5.4Z"/><path d="M15.2 9.2a4 4 0 0 1 0 5.6M18 6.8a7.6 7.6 0 0 1 0 10.4"/></svg>',
+  bell: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 15.4V10a6 6 0 1 0-12 0v5.4L4.4 18h15.2L18 15.4Z"/><path d="M10.2 20.6a2.05 2.05 0 0 0 3.6 0"/></svg>',
+  globe: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><path d="M4.2 9.4h15.6M4.2 14.6h15.6"/><path d="M12 3.8c-4.6 4.8-4.6 11.6 0 16.4 4.6-4.8 4.6-11.6 0-16.4Z"/></svg>',
+  games: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.2 8h9.6a4.4 4.4 0 0 1 4.2 5.7l-.7 2.3a2.5 2.5 0 0 1-4.4 1L14.2 15H9.8L8.1 17a2.5 2.5 0 0 1-4.4-1l-.7-2.3A4.4 4.4 0 0 1 7.2 8Z"/><path d="M8.4 11.1v2M7.4 12.1h2"/></svg>',
+  home: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.4 10.6 12 4.2l7.6 6.4"/><path d="M6.4 9.8V19a1 1 0 0 0 1 1h3.4v-4.6h2.4V20h3.4a1 1 0 0 0 1-1V9.8"/></svg>',
+};
+
+function paletteSource() {
+  const items = [];
+  ROOM_LIST.forEach((room) => {
+    const n = presenceCount(room.id);
+    items.push({
+      group: 'rooms',
+      label: roomLabel(room.id),
+      hint: room.id === state.roomId ? t('room.current') : (n > 1 ? t('home.room.people', { n }) : ''),
+      icon: PAL_ROOM_ICO,
+      keywords: room.id + ' room ' + (room.zh || ''),
+      run: () => joinRoom(room.id),
+    });
+  });
+  items.push({
+    group: 'actions',
+    label: t('palette.act.search'),
+    hint: 'Ctrl K',
+    icon: PAL_ICONS.search,
+    keywords: 'find filter message',
+    run: () => { goPanel('chat'); setTimeout(openSearch, 60); },
+  });
+  items.push({
+    group: 'actions',
+    label: t('palette.act.invite'),
+    icon: PAL_ICONS.share,
+    keywords: 'link url copy',
+    run: () => copyInvite(),
+  });
+  items.push({
+    group: 'actions',
+    label: t('palette.act.export'),
+    icon: PAL_ICONS.download,
+    keywords: 'download save txt transcript',
+    run: () => { goPanel('chat'); exportChat(); },
+  });
+  items.push({
+    group: 'actions',
+    label: t('palette.act.sound'),
+    hint: soundEnabled() ? 'On' : 'Off',
+    icon: PAL_ICONS.sound,
+    keywords: 'audio beep mute',
+    run: () => toggleSound(),
+  });
+  items.push({
+    group: 'actions',
+    label: t('palette.act.notify'),
+    hint: notifyEnabled() ? 'On' : 'Off',
+    icon: PAL_ICONS.bell,
+    keywords: 'desktop push alert',
+    run: () => toggleNotify(),
+  });
+  items.push({
+    group: 'actions',
+    label: t('palette.act.lang'),
+    hint: getLang() === 'zh' ? '中文' : 'English',
+    icon: PAL_ICONS.globe,
+    keywords: 'english chinese language 语言',
+    run: () => onSetLang(getLang() === 'zh' ? 'en' : 'zh'),
+  });
+  items.push({
+    group: 'actions',
+    label: t('palette.act.games'),
+    icon: PAL_ICONS.games,
+    keywords: 'play minecraft client',
+    run: () => goPanel('games'),
+  });
+  items.push({
+    group: 'actions',
+    label: t('palette.act.home'),
+    icon: PAL_ICONS.home,
+    keywords: 'dashboard start',
+    run: () => goPanel('home'),
+  });
+  return items;
+}
+
+function openPalette() {
+  if (!els.palette) return;
+  if (els.app && els.app.hidden) return;
+  els.palette.hidden = false;
+  els.paletteInput.value = '';
+  state.palIndex = 0;
+  renderPalette('');
+  setTimeout(() => els.paletteInput.focus(), 20);
+}
+
+function closePalette() {
+  if (els.palette) els.palette.hidden = true;
+}
+
+function renderPalette(query) {
+  const q = String(query || '').trim().toLowerCase();
+  const all = paletteSource();
+  const items = q
+    ? all.filter((it) => (it.label + ' ' + (it.keywords || '')).toLowerCase().indexOf(q) >= 0)
+    : all;
+  state.palItems = items;
+  if (state.palIndex >= items.length) state.palIndex = Math.max(0, items.length - 1);
+  els.paletteList.textContent = '';
+  if (!items.length) {
+    const li = document.createElement('li');
+    li.className = 'palette-empty';
+    li.textContent = t('palette.empty');
+    els.paletteList.appendChild(li);
+    return;
+  }
+  let group = '';
+  items.forEach((it, idx) => {
+    if (it.group !== group) {
+      group = it.group;
+      const head = document.createElement('li');
+      head.className = 'palette-group';
+      head.textContent = group === 'rooms' ? t('palette.rooms') : t('palette.actions');
+      els.paletteList.appendChild(head);
+    }
+    const li = document.createElement('li');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'palette-item' + (idx === state.palIndex ? ' is-on' : '');
+    btn.dataset.idx = String(idx);
+    btn.innerHTML = `<span class="pal-ico">${it.icon}</span><span class="pal-label">${escapeHtml(it.label)}</span>${it.hint ? `<span class="pal-hint">${escapeHtml(it.hint)}</span>` : ''}`;
+    btn.addEventListener('mouseenter', () => {
+      state.palIndex = idx;
+      document.querySelectorAll('.palette-item').forEach((el, i) => el.classList.toggle('is-on', i === idx));
+    });
+    btn.addEventListener('click', () => runPalette(idx));
+    li.appendChild(btn);
+    els.paletteList.appendChild(li);
+  });
+  const on = els.paletteList.querySelector('.palette-item.is-on');
+  if (on) on.scrollIntoView({ block: 'nearest' });
+}
+
+function movePalette(delta) {
+  const n = state.palItems.length;
+  if (!n) return;
+  state.palIndex = (state.palIndex + delta + n) % n;
+  document.querySelectorAll('.palette-item').forEach((el, i) => el.classList.toggle('is-on', i === state.palIndex));
+  const on = els.paletteList.querySelector('.palette-item.is-on');
+  if (on) on.scrollIntoView({ block: 'nearest' });
+}
+
+function runPalette(idx) {
+  const item = state.palItems[idx];
+  closePalette();
+  if (item && typeof item.run === 'function') item.run();
 }
 
 /* ---------- in-room search ---------- */
@@ -841,12 +1177,21 @@ function onSearchInput() {
 function showNewPill() {
   if (!els.newPill) return;
   els.newPill.hidden = state.unread <= 0;
+  const label = els.newPill.querySelector('span[data-i18n], span:last-child');
+  if (label) {
+    label.dataset.i18n = state.mentioned ? 'pill.mention' : 'pill.new';
+    label.textContent = t(state.mentioned ? 'pill.mention' : 'pill.new');
+  }
 }
 
 function clearUnread() {
-  if (!state.unread) return;
+  if (state.roomId) markSeen(state.roomId);
+  if (!state.unread && !state.mentioned) return;
   state.unread = 0;
+  state.mentioned = false;
   showNewPill();
+  renderRooms();
+  renderRecent();
 }
 
 /* ---------- clipboard ---------- */
@@ -876,18 +1221,41 @@ async function copyMessageText(text) {
 /* ---------- emoji ---------- */
 const EMOJIS = ['😀','😄','😁','😆','😊','😉','😍','🥰','😎','🤩','🤔','😅','😴','😭','😡','🥳','🤝','👍','👎','👏','🙏','🔥','💯','🎉','❤️','✨','⚡','🎮','☕','📌','✅','👀'];
 
-function buildEmoji() {
-  if (!els.emojiPop || els.emojiPop.childElementCount) return;
-  EMOJIS.forEach((e) => {
+function loadRecentEmoji() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('fastchat.emoji') || '[]');
+    return Array.isArray(raw) ? raw.filter((e) => typeof e === 'string').slice(0, 8) : [];
+  } catch (e) { return []; }
+}
+
+function rememberEmoji(e) {
+  state.recentEmoji = [e].concat(state.recentEmoji.filter((x) => x !== e)).slice(0, 8);
+  try { localStorage.setItem('fastchat.emoji', JSON.stringify(state.recentEmoji)); } catch (e2) { /* ignore */ }
+}
+
+function buildEmoji(force) {
+  if (!els.emojiPop) return;
+  if (!force && els.emojiPop.childElementCount) return;
+  els.emojiPop.textContent = '';
+  const make = (e) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = e;
+    b.setAttribute('aria-label', e);
     b.addEventListener('click', () => {
       insertAtCursor(e);
+      rememberEmoji(e);
       els.emojiPop.hidden = true;
     });
     els.emojiPop.appendChild(b);
-  });
+  };
+  if (state.recentEmoji.length) {
+    state.recentEmoji.forEach(make);
+    const split = document.createElement('span');
+    split.className = 'emoji-split';
+    els.emojiPop.appendChild(split);
+  }
+  EMOJIS.forEach(make);
 }
 
 function insertAtCursor(text) {
@@ -902,6 +1270,32 @@ function insertAtCursor(text) {
   autoGrow();
 }
 
+function refreshSettings() {
+  if (els.soundBtn) els.soundBtn.setAttribute('aria-checked', soundEnabled() ? 'true' : 'false');
+  if (els.notifySwitch) {
+    const on = notifyEnabled() && typeof Notification !== 'undefined' && Notification.permission === 'granted';
+    els.notifySwitch.setAttribute('aria-checked', on ? 'true' : 'false');
+  }
+}
+
+function toggleSound() {
+  const next = !soundEnabled();
+  try { localStorage.setItem('fastchat.sound', next ? 'on' : 'off'); } catch (e) { /* ignore */ }
+  refreshSettings();
+  if (next) blip();
+  toast(next ? t('toast.sound.on') : t('toast.sound.off'));
+}
+
+async function copyInvite() {
+  const url = location.origin + location.pathname + '#' + (state.roomId || '');
+  try {
+    await navigator.clipboard.writeText(url);
+    toast(t('toast.copied'));
+  } catch (e) {
+    toast(url, 4000);
+  }
+}
+
 function notifyEnabled() {
   try { return localStorage.getItem('fastchat.notify') === 'on'; } catch (e) { return false; }
 }
@@ -912,6 +1306,31 @@ function refreshNotifyBtn() {
   els.notifyBtn.classList.toggle('on', on);
   els.notifyBtn.title = on ? t('hint.notify.on') : t('hint.notify.off');
   els.notifyBtn.dataset.i18nTitle = on ? 'hint.notify.on' : 'hint.notify.off';
+}
+
+async function toggleNotify() {
+  if (typeof Notification === 'undefined') {
+    toast(t('toast.notify.unsupported'));
+    return;
+  }
+  if (notifyEnabled() && Notification.permission === 'granted') {
+    try { localStorage.setItem('fastchat.notify', 'off'); } catch (e) { /* ignore */ }
+    refreshNotifyBtn();
+    refreshSettings();
+    toast(t('toast.notify.off'));
+    return;
+  }
+  const perm = Notification.permission === 'granted'
+    ? 'granted'
+    : await Notification.requestPermission();
+  if (perm === 'granted') {
+    try { localStorage.setItem('fastchat.notify', 'on'); } catch (e) { /* ignore */ }
+    toast(t('toast.notify.on'));
+  } else {
+    toast(t('toast.notify.denied'));
+  }
+  refreshNotifyBtn();
+  refreshSettings();
 }
 
 function notifySystem(msg) {
@@ -1007,6 +1426,7 @@ async function sendText() {
   if (text.length > MAX_CHARS) { toast(t('toast.max', { n: MAX_CHARS })); return; }
   els.input.value = '';
   autoGrow();
+  clearDraft(state.roomId);
   await pushMessage({ text });
   clearTyping();
 }
@@ -1042,8 +1462,10 @@ function bindUI() {
   els.registerBtn.addEventListener('click', doRegister);
   els.resetBtn.addEventListener('click', doReset);
 
-  els.settingsBtn.addEventListener('click', () => openModal('settingsModal'));
-  els.authSettings.addEventListener('click', () => openModal('settingsModal'));
+  els.settingsBtn.addEventListener('click', () => { refreshSettings(); openModal('settingsModal'); });
+  els.authSettings.addEventListener('click', () => { refreshSettings(); openModal('settingsModal'); });
+  els.soundBtn?.addEventListener('click', () => { toggleSound(); });
+  els.notifySwitch?.addEventListener('click', () => { toggleNotify(); });
   els.setLangEn.addEventListener('click', () => onSetLang('en'));
   els.setLangZh.addEventListener('click', () => onSetLang('zh'));
 
@@ -1088,6 +1510,7 @@ function bindUI() {
   els.input.addEventListener('input', () => {
     autoGrow();
     pingTyping();
+    saveDraft();
   });
 
   /* home */
@@ -1111,6 +1534,62 @@ function bindUI() {
     if (e.key === 'Escape') { e.stopPropagation(); closeSearch(); }
   });
 
+  /* command palette */
+  els.paletteBtn?.addEventListener('click', openPalette);
+  els.homePaletteBtn?.addEventListener('click', openPalette);
+  els.palette?.addEventListener('click', (e) => { if (e.target === els.palette) closePalette(); });
+  els.paletteInput?.addEventListener('input', () => {
+    state.palIndex = 0;
+    renderPalette(els.paletteInput.value);
+  });
+  els.paletteInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); movePalette(1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); movePalette(-1); }
+    else if (e.key === 'Enter') { e.preventDefault(); runPalette(state.palIndex); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePalette(); }
+  });
+
+  /* drop an image anywhere on the chat */
+  const chatArea = els.chatMain;
+  if (chatArea) {
+    let depth = 0;
+    const hasFiles = (e) => !!(e.dataTransfer && Array.from(e.dataTransfer.types || []).indexOf('Files') >= 0);
+    const showDrop = () => { if (els.dropZone) els.dropZone.hidden = false; };
+    const hideDrop = () => { depth = 0; if (els.dropZone) els.dropZone.hidden = true; };
+    chatArea.addEventListener('dragenter', (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      depth += 1;
+      showDrop();
+    });
+    chatArea.addEventListener('dragover', (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+      showDrop();
+    });
+    chatArea.addEventListener('dragleave', (e) => {
+      if (!hasFiles(e)) return;
+      depth -= 1;
+      if (depth <= 0) hideDrop();
+    });
+    chatArea.addEventListener('drop', (e) => {
+      e.preventDefault();
+      hideDrop();
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) sendImage(file);
+    });
+    window.addEventListener('dragover', (e) => {
+      if (e.target && e.target.closest && e.target.closest('#chatMain')) return;
+      e.preventDefault();
+    });
+    window.addEventListener('drop', (e) => {
+      if (e.target && e.target.closest && e.target.closest('#chatMain')) return;
+      e.preventDefault();
+      hideDrop();
+    });
+  }
+
   /* new-message pill */
   els.newPill?.addEventListener('click', () => {
     clearUnread();
@@ -1121,7 +1600,7 @@ function bindUI() {
   /* emoji */
   els.emojiBtn?.addEventListener('click', (e) => {
     e.stopPropagation();
-    buildEmoji();
+    buildEmoji(true);
     els.emojiPop.hidden = !els.emojiPop.hidden;
   });
   document.addEventListener('click', (e) => {
@@ -1152,38 +1631,9 @@ function bindUI() {
     if (file) sendImage(file);
   });
 
-  els.notifyBtn.addEventListener('click', async () => {
-    if (typeof Notification === 'undefined') {
-      toast(t('toast.notify.unsupported'));
-      return;
-    }
-    if (notifyEnabled() && Notification.permission === 'granted') {
-      try { localStorage.setItem('fastchat.notify', 'off'); } catch (e) { /* ignore */ }
-      refreshNotifyBtn();
-      toast(t('toast.notify.off'));
-      return;
-    }
-    const perm = Notification.permission === 'granted'
-      ? 'granted'
-      : await Notification.requestPermission();
-    if (perm === 'granted') {
-      try { localStorage.setItem('fastchat.notify', 'on'); } catch (e) { /* ignore */ }
-      toast(t('toast.notify.on'));
-    } else {
-      toast(t('toast.notify.denied'));
-    }
-    refreshNotifyBtn();
-  });
+  els.notifyBtn.addEventListener('click', () => { toggleNotify(); });
 
-  els.shareBtn.addEventListener('click', async () => {
-    const url = location.origin + location.pathname + '#' + (state.roomId || '');
-    try {
-      await navigator.clipboard.writeText(url);
-      toast(t('toast.copied'));
-    } catch (e) {
-      toast(url, 4000);
-    }
-  });
+  els.shareBtn.addEventListener('click', () => { copyInvite(); });
 
   els.openSidebar.addEventListener('click', () => {
     els.sidebar.classList.add('open');
@@ -1217,6 +1667,17 @@ function bindUI() {
   });
 
   window.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'p' || e.key === 'P')) {
+      e.preventDefault();
+      if (els.palette && !els.palette.hidden) closePalette();
+      else openPalette();
+      return;
+    }
+    if (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      stepRoom(e.key === 'ArrowDown' ? 1 : -1);
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
       e.preventDefault();
       goPanel('chat');
@@ -1224,6 +1685,7 @@ function bindUI() {
       return;
     }
     if (e.key === 'Escape') {
+      if (els.palette && !els.palette.hidden) { closePalette(); return; }
       if (els.emojiPop && !els.emojiPop.hidden) { els.emojiPop.hidden = true; return; }
       if (els.searchBar && !els.searchBar.hidden) { closeSearch(); return; }
       els.lightbox.hidden = true;
@@ -1300,8 +1762,10 @@ function boot() {
   applyI18n();
   updateLangUI();
   bindUI();
-  buildEmoji();
+  state.recentEmoji = loadRecentEmoji();
+  buildEmoji(true);
   renderHome();
+  refreshSettings();
   syncInputHint();
   window.addEventListener('resize', syncInputHint);
 
