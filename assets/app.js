@@ -277,33 +277,6 @@ function blip() {
   } catch (e) { /* audio is a bonus, never fail the message */ }
 }
 
-/* ---------- chat transcript download ---------- */
-
-function exportChat() {
-  const all = Object.values(state.messages || {}).sort((a, b) => (a.ts || 0) - (b.ts || 0));
-  if (!all.length) { toast(t('toast.export.empty')); return; }
-  const locale = getLang() === 'zh' ? 'zh-CN' : 'en-US';
-  const lines = [
-    'Fast Chat — ' + roomLabel(state.roomId || ''),
-    new Date().toLocaleString(locale),
-    '',
-  ];
-  all.forEach((m) => {
-    const when = new Date(m.ts || Date.now()).toLocaleString(locale);
-    lines.push('[' + when + '] ' + (m.name || '?') + ': ' + (m.img ? '[image]' : (m.text || '')));
-  });
-  const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'fastchat-' + (state.roomId || 'chat') + '-' + new Date().toISOString().slice(0, 10) + '.txt';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
-  toast(t('toast.exported'));
-}
-
 /* ---------- @mentions ---------- */
 
 function mentionsMe(text) {
@@ -993,7 +966,6 @@ const PAL_ROOM_ICO = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><p
 const PAL_ICONS = {
   search: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.6" cy="10.6" r="6.4"/><path d="M15.4 15.4 20 20"/></svg>',
   share: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4l-7.6 7.6"/><path d="M18 14v4.4A1.6 1.6 0 0 1 16.4 20H5.6A1.6 1.6 0 0 1 4 18.4V7.6A1.6 1.6 0 0 1 5.6 6H10"/></svg>',
-  download: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11.4"/><path d="M7.6 11 12 15.4 16.4 11"/><path d="M4.6 17.4v1.4A1.6 1.6 0 0 0 6.2 20.4h11.6a1.6 1.6 0 0 0 1.6-1.6v-1.4"/></svg>',
   sound: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5.4 6.8 9H4.4v6h2.4L11 18.6V5.4Z"/><path d="M15.2 9.2a4 4 0 0 1 0 5.6M18 6.8a7.6 7.6 0 0 1 0 10.4"/></svg>',
   bell: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 15.4V10a6 6 0 1 0-12 0v5.4L4.4 18h15.2L18 15.4Z"/><path d="M10.2 20.6a2.05 2.05 0 0 0 3.6 0"/></svg>',
   globe: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><path d="M4.2 9.4h15.6M4.2 14.6h15.6"/><path d="M12 3.8c-4.6 4.8-4.6 11.6 0 16.4 4.6-4.8 4.6-11.6 0-16.4Z"/></svg>',
@@ -1028,13 +1000,6 @@ function paletteSource() {
     icon: PAL_ICONS.share,
     keywords: 'link url copy',
     run: () => copyInvite(),
-  });
-  items.push({
-    group: 'actions',
-    label: t('palette.act.export'),
-    icon: PAL_ICONS.download,
-    keywords: 'download save txt transcript',
-    run: () => { goPanel('chat'); exportChat(); },
   });
   items.push({
     group: 'actions',
