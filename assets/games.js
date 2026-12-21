@@ -31,8 +31,12 @@ const SHELF = [
 
 const hosts = [
   document.getElementById('gameList'), // main games area
+  document.getElementById('gameListHome'), // home dashboard
   document.getElementById('gameListRail'), // sign-in rail (compact)
 ];
+
+/* Let the chat logic know how many builds the shelf holds. */
+window.__gameCount = SHELF.length;
 
 const shellEl = document.getElementById('gameShell');
 const frameEl = document.getElementById('gameFrame');
@@ -160,23 +164,34 @@ function close() {
   document.body.classList.remove('game-open');
 }
 
-/* ---- rail: switch the right-hand content area (rooms / games) ---- */
+/* ---- rail: switch the right-hand area (home / chat / games) ---- */
 function switchPanel(name) {
   document.querySelectorAll('.side-tab').forEach((tab) => {
     tab.classList.toggle('is-on', tab.dataset.panel === name);
   });
-  const chat = document.getElementById('panelChat');
+  const isHome = name === 'home';
+  const isChat = name === 'chat';
+  const isGames = name === 'games';
+
+  const homeView = document.getElementById('homeView');
   const chatMain = document.getElementById('chatMain');
   const gamesView = document.getElementById('gamesView');
-  const isGames = name === 'games';
-  if (chat) chat.hidden = isGames;
-  if (chatMain) chatMain.hidden = isGames;
+  const panelHome = document.getElementById('panelHome');
+  const panelChat = document.getElementById('panelChat');
+
+  if (homeView) homeView.hidden = !isHome;
+  if (chatMain) chatMain.hidden = !isChat;
   if (gamesView) gamesView.hidden = !isGames;
-  if (isGames) {
+  if (panelHome) panelHome.hidden = !isHome;
+  if (panelChat) panelChat.hidden = !isChat;
+
+  if (!isChat) {
     document.getElementById('sidebar')?.classList.remove('open');
     document.getElementById('scrim')?.classList.remove('show');
   }
 }
+
+window.setPanel = switchPanel;
 
 document.querySelectorAll('.side-tab').forEach((tab) => {
   tab.addEventListener('click', () => switchPanel(tab.dataset.panel));

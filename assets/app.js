@@ -30,7 +30,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 
 import { firebaseConfig } from './firebase-config.js';
-import { t, initLang, getLang, setLang, applyI18n } from './i18n.js?v=6';
+import { t, initLang, getLang, setLang, applyI18n } from './i18n.js?v=7';
 import { ROOMS } from './rooms.js';
 
 const configured = firebaseConfig && firebaseConfig.databaseURL && firebaseConfig.apiKey;
@@ -61,6 +61,12 @@ const state = {
   toastTimer: null,
   lastTypingSent: 0,
   sending: false,
+  search: '',
+  roomsMeta: {},
+  presenceAll: null,
+  unread: 0,
+  unsubRooms: null,
+  unsubPresenceAll: null,
 };
 
 const MAX_CHARS = 1000;
@@ -87,6 +93,10 @@ function cacheEls() {
     'notifyBtn', 'shareBtn', 'messages', 'composer', 'input', 'sendBtn', 'imageBtn',
     'imageInput', 'toasts', 'lightbox', 'lightboxImg', 'nameModal', 'nameForm', 'nameInput',
     'toast', 'settingsModal', 'setLangEn', 'setLangZh',
+    'homeView', 'homeMenu', 'homeSearchBtn', 'homeSub', 'heroTitle', 'homeChatBtn',
+    'homeGamesBtn', 'statRooms', 'statOnline', 'statMsgs', 'statGames', 'homeRooms',
+    'homeAllRooms', 'recentList', 'searchBtn', 'searchBar', 'searchInput', 'searchCount',
+    'searchClose', 'newPill', 'emojiBtn', 'emojiPop',
   ].forEach((id) => { els[id] = $(id); });
 }
 
@@ -229,6 +239,12 @@ function updateLangUI() {
   document.documentElement.lang = zh ? 'zh-CN' : 'en';
 }
 
+function syncInputHint() {
+  if (!els.input) return;
+  const short = window.matchMedia('(max-width: 720px)').matches;
+  els.input.placeholder = t(short ? 'ph.input.short' : 'ph.input');
+}
+
 function applyLangToUi() {
   applyI18n();
   updateLangUI();
@@ -243,6 +259,8 @@ function applyLangToUi() {
   renderPresence();
   renderMessages();
   renderTyping();
+  renderHome();
+  syncInputHint();
 }
 
 function onSetLang(lang) {
@@ -468,6 +486,94 @@ function ensureRoom(roomId) {
   }).catch(() => {});
 }
 
+/** Online people in one room — prefers the room-wide subscription. */
+function presenceCount(roomId) {
+  const all = state.presenceAll;
+  if (all && all[roomId]) return Object.keys(all[roomId] || {}).length;
+  return Object.keys((state.presence && state.presence[roomId]) || {}).length;
+}
+
+/** Unique people online across every room. */
+function onlineTotal() {
+  const all = state.presenceAll;
+  if (!all) {
+    return Object.keys((state.presence && state.presence[state.roomId]) || {}).length;
+  }
+  const seen = new Set();
+  Object.keys(all).forEach((rid) => Object.keys(all[rid] || {}).forEach((uid) => seen.add(uid)));
+  return seen.size;
+}
+
+function roomPreview(roomId) {
+  const meta = state.roomsMeta[roomId] || {};
+  if (!meta.last) return t('home.room.empty');
+  const who = meta.lastBy ? meta.lastBy + ': ' : '';
+  return who + meta.last;
+}
+
+function roomFoot(roomId) {
+  const n = presenceCount(roomId);
+  const people = n > 1 ? t('home.room.people', { n }) : t('home.room.alone');
+  return `<span><span class="room-dot"${n ? '' : ' hidden'}></span>${escapeHtml(people)}</span>`;
+}
+
+function renderHomeRooms() {
+  if (!els.homeRooms) return;
+  els.homeRooms.textContent = '';
+  ROOM_LIST.forEach((room) => {
+    const id = room.id;
+    const meta = state.roomsMeta[id] || {};
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'room-card';
+    card.dataset.room = id;
+    const when = meta.lastAt ? fmtTime(meta.lastAt) : '';
+    card.innerHTML = `
+      <span class="room-card-top">
+        <strong>${escapeHtml(roomLabel(id))}</strong>
+        <span class="room-dot"${presenceCount(id) ? '' : ' hidden'}></span>
+      </span>
+      <span class="room-card-preview">${escapeHtml(roomPreview(id))}</span>
+      <span class="room-card-foot">${roomFoot(id)}<time>${escapeHtml(when)}</time></span>`;
+    card.addEventListener('click', () => joinRoom(id));
+    els.homeRooms.appendChild(card);
+  });
+}
+
+function renderRecent() {
+  if (!els.recentList) return;
+  els.recentList.textContent = '';
+  ROOM_LIST.forEach((room) => {
+    const id = room.id;
+    const meta = state.roomsMeta[id] || {};
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'room-item recent-item' + (id === state.roomId ? ' active' : '');
+    btn.dataset.room = id;
+    btn.innerHTML = `
+      <span class="room-line">
+        <span class="room-name">${escapeHtml(roomLabel(id))}</span>
+        <span class="room-dot"${presenceCount(id) ? '' : ' hidden'}></span>
+      </span>
+      <span class="room-preview">${escapeHtml(roomPreview(id))}</span>`;
+    btn.addEventListener('click', () => joinRoom(id));
+    els.recentList.appendChild(btn);
+  });
+}
+
+function renderHome() {
+  if (!els.homeView) return;
+  const name = myName();
+  if (els.heroTitle) els.heroTitle.textContent = t('home.greeting', { name });
+  if (els.homeSub) els.homeSub.textContent = t('home.sub', { name });
+  if (els.statRooms) els.statRooms.textContent = String(ROOM_LIST.length);
+  if (els.statOnline) els.statOnline.textContent = String(onlineTotal());
+  if (els.statMsgs) els.statMsgs.textContent = String(Object.keys(state.messages || {}).length);
+  if (els.statGames) els.statGames.textContent = String(window.__gameCount || 0);
+  renderHomeRooms();
+  renderRecent();
+}
+
 function renderRooms() {
   els.roomList.innerHTML = '';
   ROOM_LIST.forEach((room) => {
@@ -476,7 +582,7 @@ function renderRooms() {
     btn.type = 'button';
     btn.className = 'room-item' + (id === state.roomId ? ' active' : '');
     btn.dataset.room = id;
-    const count = Object.keys(state.presence[id] || {}).length;
+    const count = presenceCount(id);
     btn.innerHTML = `
       <span class="room-name">${escapeHtml(roomLabel(id))}</span>
       <span class="room-dot" ${count ? '' : 'hidden'}></span>`;
@@ -512,11 +618,32 @@ function renderTyping() {
     : t('typing.many', { a: names[0], b: names[1] });
 }
 
+const COPY_ICO = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.8" y="8.8" width="10.4" height="10.4" rx="2.4"/><path d="M15.2 5.6a2 2 0 0 0-2-1.6H7.2a2.4 2.4 0 0 0-2.4 2.4v6a2 2 0 0 0 1.6 2"/></svg>';
+
+/** Turn bare links into safe anchors (input is already HTML-escaped). */
+function linkify(escaped) {
+  return escaped.replace(/(https?:\/\/[^\s<]+|www\.[^\s<]+)/g, (m) => {
+    const href = m.indexOf('www.') === 0 ? 'http://' + m : m;
+    return `<a href="${href}" target="_blank" rel="noopener noreferrer nofollow">${m}</a>`;
+  });
+}
+
+/** Wrap search hits in <mark>. Input is HTML-escaped text. */
+function highlight(escaped) {
+  if (!state.search) return escaped;
+  const safe = state.search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  try {
+    return escaped.replace(new RegExp(safe, 'gi'), (m) => `<mark>${m}</mark>`);
+  } catch (e) {
+    return escaped;
+  }
+}
+
 function bubbleHtml(msg, grouped) {
   const mine = msg.uid === (state.user && state.user.uid);
   const name = msg.name || t('msg.someone');
   const img = imageSrc(msg.img) || safeUrl(msg.img);
-  const text = escapeHtml(msg.text || '');
+  const text = linkify(highlight(escapeHtml(msg.text || '')));
   return `
     <div class="msg ${mine ? 'mine' : ''}${grouped ? ' grouped' : ''}">
       <span class="avatar" style="background:${avatarColor(name)}">${escapeHtml(initial(name))}</span>
@@ -526,19 +653,33 @@ function bubbleHtml(msg, grouped) {
           <span>${fmtTime(msg.ts)}</span>
         </div>
         ${img ? `<img class="msg-img" src="${img}" alt="${t('alt.image')}" loading="lazy" data-full="${img}" />` : ''}
-        ${text ? `<div class="bubble">${text}</div>` : ''}
+        ${text ? `<div class="bubble">${text}</div>
+          <button class="msg-copy" type="button" title="${t('hint.copy')}" aria-label="${t('hint.copy')}" data-copy="${escapeHtml(msg.text || '')}">${COPY_ICO}</button>` : ''}
       </div>
     </div>`;
 }
 
 function paintMessages() {
-  const rows = Object.values(state.messages).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  const all = Object.values(state.messages).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  const rows = state.search
+    ? all.filter((m) => (m.text || '').toLowerCase().includes(state.search))
+    : all;
   els.messages.innerHTML = '';
+  if (els.statMsgs) els.statMsgs.textContent = String(all.length);
+  if (els.searchCount) {
+    els.searchCount.textContent = state.search
+      ? (rows.length
+        ? t(rows.length === 1 ? 'search.count.one' : 'search.count', { n: rows.length })
+        : t('search.none'))
+      : '';
+  }
 
   if (!rows.length) {
     const empty = document.createElement('div');
     empty.className = 'empty';
-    empty.innerHTML = `<strong>${t('empty.title')}</strong><span>${t('empty.sub')}</span>`;
+    empty.innerHTML = state.search
+      ? `<strong>${t('search.none')}</strong><span>${escapeHtml(state.search)}</span>`
+      : `<strong>${t('empty.title')}</strong><span>${t('empty.sub')}</span>`;
     els.messages.appendChild(empty);
     return;
   }
@@ -593,8 +734,9 @@ function stopMessages() {
   if (state.unsubPresence) { state.unsubPresence(); state.unsubPresence = null; }
 }
 
-function joinRoom(roomId) {
+function joinRoom(roomId, opts) {
   if (!roomId || !isKnownRoom(roomId)) return;
+  const go = !opts || opts.go !== false;
   if (state.roomId && state.user) {
     remove(ref(db, `presence/${state.roomId}/${state.user.uid}`)).catch(() => {});
     remove(ref(db, `typing/${state.roomId}/${state.user.uid}`)).catch(() => {});
@@ -603,6 +745,11 @@ function joinRoom(roomId) {
   state.roomId = roomId;
   state.messages = {};
   state.typing = {};
+  state.search = '';
+  state.unread = 0;
+  if (els.searchBar) els.searchBar.hidden = true;
+  if (els.searchInput) els.searchInput.value = '';
+  showNewPill();
   try { localStorage.setItem('fastchat.room', roomId); } catch (e) { /* ignore */ }
   if (location.hash.slice(1) !== roomId) history.replaceState(null, '', '#' + roomId);
 
@@ -630,7 +777,11 @@ function joinRoom(roomId) {
       const wasNear = nearBottom();
       onNewMessage();
       if (foreign) {
-        if (!wasNear) floatToast(msg.img ? t('preview.image') : msg.text, msg.name);
+        if (!wasNear) {
+          floatToast(msg.img ? t('preview.image') : msg.text, msg.name);
+          state.unread += 1;
+          showNewPill();
+        }
         notifySystem(msg);
       }
     }
@@ -650,9 +801,105 @@ function joinRoom(roomId) {
   });
 
   touchPresence(roomId);
+  renderHome();
   els.scrim.classList.remove('show');
   els.sidebar.classList.remove('open');
-  setTimeout(() => els.input.focus(), 80);
+  if (go) goPanel('chat');
+  if (go) setTimeout(() => els.input.focus(), 80);
+}
+
+/** Switch the right-hand area: home | chat | games (owned by games.js). */
+function goPanel(name) {
+  if (typeof window.setPanel === 'function') window.setPanel(name);
+}
+
+/* ---------- in-room search ---------- */
+function openSearch() {
+  if (!els.searchBar) return;
+  els.searchBar.hidden = false;
+  els.searchInput.focus();
+  els.searchInput.select();
+}
+
+function closeSearch() {
+  if (!els.searchBar) return;
+  els.searchBar.hidden = true;
+  if (els.searchInput) els.searchInput.value = '';
+  if (state.search) {
+    state.search = '';
+    paintMessages();
+  }
+  if (els.searchCount) els.searchCount.textContent = '';
+}
+
+function onSearchInput() {
+  state.search = (els.searchInput.value || '').trim().toLowerCase();
+  paintMessages();
+}
+
+/* ---------- unread pill ---------- */
+function showNewPill() {
+  if (!els.newPill) return;
+  els.newPill.hidden = state.unread <= 0;
+}
+
+function clearUnread() {
+  if (!state.unread) return;
+  state.unread = 0;
+  showNewPill();
+}
+
+/* ---------- clipboard ---------- */
+async function copyMessageText(text) {
+  const value = String(text || '');
+  if (!value) return;
+  try {
+    await navigator.clipboard.writeText(value);
+    toast(t('toast.copied.msg'));
+    return;
+  } catch (e) { /* fall through to the textarea trick */ }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = value;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    toast(t('toast.copied.msg'));
+  } catch (e) {
+    toast(t('toast.copy.failed'));
+  }
+}
+
+/* ---------- emoji ---------- */
+const EMOJIS = ['😀','😄','😁','😆','😊','😉','😍','🥰','😎','🤩','🤔','😅','😴','😭','😡','🥳','🤝','👍','👎','👏','🙏','🔥','💯','🎉','❤️','✨','⚡','🎮','☕','📌','✅','👀'];
+
+function buildEmoji() {
+  if (!els.emojiPop || els.emojiPop.childElementCount) return;
+  EMOJIS.forEach((e) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = e;
+    b.addEventListener('click', () => {
+      insertAtCursor(e);
+      els.emojiPop.hidden = true;
+    });
+    els.emojiPop.appendChild(b);
+  });
+}
+
+function insertAtCursor(text) {
+  const el = els.input;
+  const start = typeof el.selectionStart === 'number' ? el.selectionStart : el.value.length;
+  const end = typeof el.selectionEnd === 'number' ? el.selectionEnd : el.value.length;
+  el.value = el.value.slice(0, start) + text + el.value.slice(end);
+  const caret = start + text.length;
+  el.focus();
+  el.selectionStart = caret;
+  el.selectionEnd = caret;
+  autoGrow();
 }
 
 function notifyEnabled() {
@@ -843,6 +1090,62 @@ function bindUI() {
     pingTyping();
   });
 
+  /* home */
+  els.homeChatBtn?.addEventListener('click', () => goPanel('chat'));
+  els.homeGamesBtn?.addEventListener('click', () => goPanel('games'));
+  els.homeAllRooms?.addEventListener('click', () => goPanel('chat'));
+  els.homeMenu?.addEventListener('click', () => {
+    els.sidebar.classList.add('open');
+    els.scrim.classList.add('show');
+  });
+  els.homeSearchBtn?.addEventListener('click', () => {
+    goPanel('chat');
+    setTimeout(openSearch, 60);
+  });
+
+  /* in-room search */
+  els.searchBtn?.addEventListener('click', openSearch);
+  els.searchClose?.addEventListener('click', closeSearch);
+  els.searchInput?.addEventListener('input', onSearchInput);
+  els.searchInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.stopPropagation(); closeSearch(); }
+  });
+
+  /* new-message pill */
+  els.newPill?.addEventListener('click', () => {
+    clearUnread();
+    scrollToBottom(true);
+  });
+  els.messages.addEventListener('scroll', () => { if (nearBottom()) clearUnread(); });
+
+  /* emoji */
+  els.emojiBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    buildEmoji();
+    els.emojiPop.hidden = !els.emojiPop.hidden;
+  });
+  document.addEventListener('click', (e) => {
+    if (!els.emojiPop || els.emojiPop.hidden) return;
+    if (e.target.closest('#emojiPop') || e.target.closest('#emojiBtn')) return;
+    els.emojiPop.hidden = true;
+  });
+
+  /* paste an image straight from the clipboard */
+  els.input.addEventListener('paste', (e) => {
+    const items = e.clipboardData && e.clipboardData.items;
+    if (!items) return;
+    for (const it of items) {
+      if (it.type && it.type.indexOf('image/') === 0) {
+        const file = it.getAsFile();
+        if (file) {
+          e.preventDefault();
+          sendImage(file);
+          return;
+        }
+      }
+    }
+  });
+
   els.imageBtn.addEventListener('click', () => els.imageInput.click());
   els.imageInput.addEventListener('change', () => {
     const file = els.imageInput.files && els.imageInput.files[0];
@@ -893,6 +1196,13 @@ function bindUI() {
   });
 
   els.messages.addEventListener('click', (e) => {
+    const copyBtn = e.target.closest('.msg-copy');
+    if (copyBtn) {
+      copyMessageText(copyBtn.dataset.copy || '');
+      copyBtn.classList.add('done');
+      setTimeout(() => copyBtn.classList.remove('done'), 1100);
+      return;
+    }
     const img = e.target.closest('.msg-img');
     if (!img) return;
     const full = img.dataset.full;
@@ -907,7 +1217,15 @@ function bindUI() {
   });
 
   window.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
+      e.preventDefault();
+      goPanel('chat');
+      setTimeout(openSearch, 60);
+      return;
+    }
     if (e.key === 'Escape') {
+      if (els.emojiPop && !els.emojiPop.hidden) { els.emojiPop.hidden = true; return; }
+      if (els.searchBar && !els.searchBar.hidden) { closeSearch(); return; }
       els.lightbox.hidden = true;
       els.lightboxImg.src = '';
       document.querySelectorAll('.modal').forEach((m) => { m.hidden = true; });
@@ -925,12 +1243,29 @@ function showApp(user) {
   els.authView.hidden = true;
   els.app.hidden = false;
   renderMe();
+  renderHome();
 
   let saved = '';
   try { saved = localStorage.getItem('fastchat.room') || ''; } catch (e) { /* ignore */ }
   const fromHash = location.hash.slice(1);
   const wanted = [fromHash, saved, ROOM_LIST[0].id].find((id) => id && isKnownRoom(id)) || ROOM_LIST[0].id;
-  joinRoom(wanted);
+  joinRoom(wanted, { go: false });
+
+  if (state.unsubRooms) state.unsubRooms();
+  state.unsubRooms = onValue(ref(db, 'roomList'), (snap) => {
+    state.roomsMeta = snap.val() || {};
+    renderHomeRooms();
+    renderRecent();
+  });
+
+  if (state.unsubPresenceAll) state.unsubPresenceAll();
+  state.unsubPresenceAll = onValue(ref(db, 'presence'), (snap) => {
+    state.presenceAll = snap.val() || {};
+    renderHomeRooms();
+    renderRecent();
+    renderRooms();
+    if (els.statOnline) els.statOnline.textContent = String(onlineTotal());
+  });
 
   if (state.unsubStatus) state.unsubStatus();
   state.unsubStatus = onValue(ref(db, '.info/connected'), (snap) => {
@@ -943,10 +1278,15 @@ function showApp(user) {
 function showAuth() {
   state.user = null;
   stopMessages();
+  if (state.unsubRooms) { state.unsubRooms(); state.unsubRooms = null; }
+  if (state.unsubPresenceAll) { state.unsubPresenceAll(); state.unsubPresenceAll = null; }
+  state.roomsMeta = {};
+  state.presenceAll = null;
   if (state.unsubStatus) { state.unsubStatus(); state.unsubStatus = null; }
   state.roomId = null;
   state.messages = {};
   els.app.hidden = true;
+
   els.authView.hidden = false;
   document.title = t('title.login');
   authError('');
@@ -960,6 +1300,10 @@ function boot() {
   applyI18n();
   updateLangUI();
   bindUI();
+  buildEmoji();
+  renderHome();
+  syncInputHint();
+  window.addEventListener('resize', syncInputHint);
 
   if (!configured) {
     els.setup.hidden = false;
